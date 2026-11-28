@@ -1,0 +1,3 @@
+ELA spatial prediction feedback
+Created: 20261115_110428
+Project: /data/data/com.termux/files/home/ELA-AV0.1

@@ -1,0 +1,41 @@
+IBA_TESTY_IMPORTUJU:
+  adaptery.rozpoznavanie_reci.adapter
+  adaptery.synteza_reci.adapter
+  behove_prostredie.most
+  jadro.planovanie.graf_zavislosti
+  nastroje.diagnostika.manifest_engine
+  nastroje.diagnostika.riadiaca_brana
+  nastroje.diagnostika.rozhodovaci_cyklus
+  pouzivatelske_rozhranie.rozhranie
+  pouzivatelske_rozhranie.udalosti
+  rozhrania.protokol_klienta
+  vnimanie.audio.adapter
+  vnimanie.obraz.adapter
+  vnimanie.text.adapter
+  vstupny_bod
+IBA_TESTY_POCET=14
+---
+SYSTEMELA_IMPORTUJE (behove_prostredie.orchestrator):
+  behove_prostredie.executor.executor
+  behove_prostredie.zivotny_cyklus.spravca
+  bezpecnost.runtime.kontrola
+  jadro.kognicia.jadro
+  jadro.metakognicia.vrstva
+  jadro.rozhodovanie.rozhodovac
+  jadro.spolocne.config
+  jadro.spolocne.kontrakty
+  jadro.spolocne.udalosti
+  pamat.rozhranie.modely
+  pamat.sprava.spravca
+  pozorovatelnost.diagnostika.diagnostika
+  pozorovatelnost.metryky.metriky
+  pozorovatelnost.zaznamy.logger
+  ucenie.spatna_vazba.zber
+  ucenie.sprava_poznatkov.spravca
+  ucenie.vyhodnotenie.vyhodnotenie
+---
+SYSTEMELA_IMPORTOVANY_Z:
+  behove_prostredie.most
+  testy.integracne.test_e2e_system
+  testy.reprodukovatelnost.test_reprodukovatelnost
+  vstupny_bod

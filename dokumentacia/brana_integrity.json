@@ -1,0 +1,86 @@
+{
+  "schema": "ela.integracna.brana.v1",
+  "created_at": "2026-10-23T22:47:26.713248+00:00",
+  "status": "PASS",
+  "mode": "READ_ONLY",
+  "checks": [
+    {
+      "krok": 1,
+      "nazov": "úplnosť vstupov",
+      "stav": "PASS",
+      "detail": "všetky vstupy načítané"
+    },
+    {
+      "krok": 2,
+      "nazov": "manifest",
+      "stav": "PASS",
+      "detail": "JSON objekt"
+    },
+    {
+      "krok": 3,
+      "nazov": "štruktúra dôkazov",
+      "stav": "PASS",
+      "detail": "module_results, summary, syntax, full_test_suite"
+    },
+    {
+      "krok": 4,
+      "nazov": "predchádzajúce overenie",
+      "stav": "PASS",
+      "detail": "syntax a celá sada testov musia byť PASS"
+    },
+    {
+      "krok": 5,
+      "nazov": "konzistencia READY",
+      "stav": "PASS",
+      "detail": "report=6, vypočítané=6"
+    },
+    {
+      "krok": 6,
+      "nazov": "zlyhania modulov",
+      "stav": "PASS",
+      "detail": "počet v reporte=0, nájdené=0"
+    },
+    {
+      "krok": 7,
+      "nazov": "plán úloh",
+      "stav": "PASS",
+      "detail": "PLAN_ONLY a konzistentné počty"
+    },
+    {
+      "krok": 8,
+      "nazov": "rozhodovací cyklus",
+      "stav": "PASS",
+      "detail": "READ_ONLY a vykonávanie akcií vypnuté"
+    },
+    {
+      "krok": 9,
+      "nazov": "bezpečnostná konfigurácia",
+      "stav": "PASS",
+      "detail": "externé modely OFF, hardvér OFF, schvaľovanie ON"
+    },
+    {
+      "krok": 10,
+      "nazov": "klasifikácia pripravenosti",
+      "stav": "PASS",
+      "detail": "stav=PASS; neREADY moduly=[]"
+    }
+  ],
+  "summary": {
+    "checks_total": 10,
+    "checks_passed": 10,
+    "checks_failed": 0,
+    "ready_modules": 6,
+    "not_ready_modules": []
+  },
+  "safety": {
+    "source_files_modified": false,
+    "external_models_called": false,
+    "hardware_actions_executed": false,
+    "planned_tasks_executed": false
+  },
+  "limitations": [
+    "Kontrola potvrdzuje iba definované vlastnosti a dostupné reporty.",
+    "READY nie je dôkaz produkčnej úplnosti ani absolútnej bezpečnosti.",
+    "PASS_WITH_GAPS znamená, že existujú neoverené alebo nepripravené moduly."
+  ]
+}

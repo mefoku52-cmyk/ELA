@@ -1,0 +1,4 @@
+ELA 15-step loop checkpoint
+Step: 5
+Date: 20261115_111727
+Project: /data/data/com.termux/files/home/ELA-AV0.1

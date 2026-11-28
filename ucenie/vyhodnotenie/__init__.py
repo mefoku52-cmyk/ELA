@@ -1,0 +1,1 @@
+from .vyhodnotenie import Vyhodnotovac

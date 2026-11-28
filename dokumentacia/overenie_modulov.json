@@ -1,0 +1,281 @@
+{
+  "project": "ELA-AV0.1",
+  "generated_at_utc": "2026-11-14T23:02:39.278221+00:00",
+  "mode": "read_only_evidence_verification",
+  "syntax": {
+    "status": "PASS",
+    "files_checked": 73,
+    "errors": []
+  },
+  "module_results": {
+    "plan_model": {
+      "path": "jadro/planovanie/model_planu.py",
+      "exists": true,
+      "dependencies": [],
+      "evidence": [
+        "Súbor čitateľný; AST parsovanie úspešné.",
+        "Všetky testy v test_planovanie.py prešli."
+      ],
+      "status": "READY",
+      "sha256": "1d6dbe31e6fa67fe01043650b5d8403d861943fea7368d81a552c70efaca9ed2",
+      "syntax": "PASS",
+      "test_result": {
+        "returncode": 0,
+        "status": "PASS",
+        "seconds": 0.532,
+        "output_tail": [
+          "test_cyklus_zavislosti (test_planovanie.TestPlanovanie.test_cyklus_zavislosti) ... ok",
+          "test_duplicitne_identifikatory (test_planovanie.TestPlanovanie.test_duplicitne_identifikatory) ... ok",
+          "test_krok_nemoze_zavisiet_od_seba (test_planovanie.TestPlanovanie.test_krok_nemoze_zavisiet_od_seba) ... ok",
+          "test_neexistujuca_zavislost (test_planovanie.TestPlanovanie.test_neexistujuca_zavislost) ... ok",
+          "test_neplatny_vstup (test_planovanie.TestPlanovanie.test_neplatny_vstup) ... ok",
+          "test_plan_bez_krokov (test_planovanie.TestPlanovanie.test_plan_bez_krokov) ... ok",
+          "test_platny_plan (test_planovanie.TestPlanovanie.test_platny_plan) ... ok",
+          "test_prazdny_ciel (test_planovanie.TestPlanovanie.test_prazdny_ciel) ... ok",
+          "",
+          "----------------------------------------------------------------------",
+          "Ran 8 tests in 0.004s",
+          "",
+          "OK"
+        ]
+      }
+    },
+    "dependency_graph": {
+      "path": "jadro/planovanie/graf_zavislosti.py",
+      "exists": true,
+      "dependencies": [
+        "plan_model"
+      ],
+      "evidence": [
+        "Súbor čitateľný; AST parsovanie úspešné.",
+        "Všetky testy v test_graf_zavislosti.py prešli."
+      ],
+      "status": "READY",
+      "sha256": "f395ce5c7a6fd4e48b0c2c8b1627704355f509c61f61effdcf0c1180baff6d50",
+      "syntax": "PASS",
+      "test_result": {
+        "returncode": 0,
+        "status": "PASS",
+        "seconds": 0.458,
+        "output_tail": [
+          "test_odmietne_cyklus (test_graf_zavislosti.TestGrafZavislosti.test_odmietne_cyklus) ... ok",
+          "test_odmietne_neznamu_zavislost (test_graf_zavislosti.TestGrafZavislosti.test_odmietne_neznamu_zavislost) ... ok",
+          "test_odmietne_sebazavislost (test_graf_zavislosti.TestGrafZavislosti.test_odmietne_sebazavislost) ... ok",
+          "test_zachova_poradie_a_zavislosti (test_graf_zavislosti.TestGrafZavislosti.test_zachova_poradie_a_zavislosti) ... ok",
+          "",
+          "----------------------------------------------------------------------",
+          "Ran 4 tests in 0.002s",
+          "",
+          "OK"
+        ]
+      }
+    },
+    "action_policy": {
+      "path": "bezpecnost/ochrana_akcii/politika_akcii.py",
+      "exists": true,
+      "dependencies": [],
+      "evidence": [
+        "Súbor čitateľný; AST parsovanie úspešné.",
+        "Všetky testy v test_politika_akcii.py prešli."
+      ],
+      "status": "READY",
+      "sha256": "44c2be266a30f33800e023f0c769bd49ffe18757f707fa8ffd917820b1ccdc39",
+      "syntax": "PASS",
+      "test_result": {
+        "returncode": 0,
+        "status": "PASS",
+        "seconds": 0.382,
+        "output_tail": [
+          "test_citanie_je_povolene (test_politika_akcii.TestPolitikaAkcii.test_citanie_je_povolene) ... ok",
+          "test_externy_model_predvolene_vypnuty (test_politika_akcii.TestPolitikaAkcii.test_externy_model_predvolene_vypnuty) ... ok",
+          "test_hardver_predvolene_vypnuty (test_politika_akcii.TestPolitikaAkcii.test_hardver_predvolene_vypnuty) ... ok",
+          "test_neznama_akcia_sa_odmietne (test_politika_akcii.TestPolitikaAkcii.test_neznama_akcia_sa_odmietne) ... ok",
+          "test_rezim_citania_ma_prednost (test_politika_akcii.TestPolitikaAkcii.test_rezim_citania_ma_prednost) ... ok",
+          "test_schvaleny_zapis_moze_prejst (test_politika_akcii.TestPolitikaAkcii.test_schvaleny_zapis_moze_prejst) ... ok",
+          "test_zapis_vyzaduje_schvalenie (test_politika_akcii.TestPolitikaAkcii.test_zapis_vyzaduje_schvalenie) ... ok",
+          "",
+          "----------------------------------------------------------------------",
+          "Ran 7 tests in 0.005s",
+          "",
+          "OK"
+        ]
+      }
+    },
+    "unit_tests": {
+      "path": "testy/jednotkove",
+      "exists": true,
+      "dependencies": [
+        "plan_model",
+        "dependency_graph",
+        "action_policy"
+      ],
+      "evidence": [
+        "Celá sada jednotkových testov prešla cez unittest discover."
+      ],
+      "status": "READY",
+      "test_suite_result": {
+        "returncode": 0,
+        "status": "PASS",
+        "seconds": 0.748,
+        "output_tail": [
+          "test_odmietnutie_neplatneho_typu (test_pouzivatelske_rozhranie.TestPouzivatelskeRozhranie.test_odmietnutie_neplatneho_typu) ... ok",
+          "test_odmietnutie_nepodporovanej_verzie (test_pouzivatelske_rozhranie.TestPouzivatelskeRozhranie.test_odmietnutie_nepodporovanej_verzie) ... ok",
+          "test_odmietnutie_odpovede_bez_ziadosti (test_pouzivatelske_rozhranie.TestPouzivatelskeRozhranie.test_odmietnutie_odpovede_bez_ziadosti) ... ok",
+          "test_odmietnutie_prazdneho_vstupu (test_pouzivatelske_rozhranie.TestPouzivatelskeRozhranie.test_odmietnutie_prazdneho_vstupu) ... ok",
+          "test_odmietnutie_prilis_dlheho_vstupu (test_pouzivatelske_rozhranie.TestPouzivatelskeRozhranie.test_odmietnutie_prilis_dlheho_vstupu) ... ok",
+          "test_po_ukonceni_nie_je_mozne_prijimat_vstup (test_pouzivatelske_rozhranie.TestPouzivatelskeRozhranie.test_po_ukonceni_nie_je_mozne_prijimat_vstup) ... ok",
+          "test_prijatie_textu (test_pouzivatelske_rozhranie.TestPouzivatelskeRozhranie.test_prijatie_textu) ... ok",
+          "test_spracovanie_spravnej_odpovede (test_pouzivatelske_rozhranie.TestPouzivatelskeRozhranie.test_spracovanie_spravnej_odpovede) ... ok",
+          "test_ukoncenie_relacie (test_pouzivatelske_rozhranie.TestPouzivatelskeRozhranie.test_ukoncenie_relacie) ... ok",
+          "test_vytvorenie_relacie (test_pouzivatelske_rozhranie.TestPouzivatelskeRozhranie.test_vytvorenie_relacie) ... ok",
+          "test_neovereny_modul_nedostane_pass (test_riadiaca_brana.TestRiadiacaBrana.test_neovereny_modul_nedostane_pass) ... ok",
+          "test_nezhoda_ready_zablokuje_branu (test_riadiaca_brana.TestRiadiacaBrana.test_nezhoda_ready_zablokuje_branu) ... ok",
+          "test_povolene_akcie_zablokuju_branu (test_riadiaca_brana.TestRiadiacaBrana.test_povolene_akcie_zablokuju_branu) ... ok",
+          "test_vsetky_kontroly_prejdu (test_riadiaca_brana.TestRiadiacaBrana.test_vsetky_kontroly_prejdu) ... ok",
+          "test_akcie_zostavaju_vypnute (test_rozhodovaci_cyklus.TestRozhodovaciCyklus.test_akcie_zostavaju_vypnute) ... ok",
+          "",
+          "----------------------------------------------------------------------",
+          "Ran 149 tests in 0.085s",
+          "",
+          "OK"
+        ]
+      }
+    },
+    "integrity_orchestrator": {
+      "path": "nastroje/diagnostika/orchestrator_integrity.py",
+      "exists": true,
+      "dependencies": [
+        "plan_model",
+        "dependency_graph",
+        "action_policy"
+      ],
+      "evidence": [
+        "Súbor čitateľný; AST parsovanie úspešné.",
+        "Smoke test nástroja prešiel."
+      ],
+      "status": "READY",
+      "sha256": "c86611ce718e1a5fda47aee63015cf73449c209dc3122ed6b681c7343d61ea74",
+      "syntax": "PASS",
+      "smoke_result": {
+        "returncode": 0,
+        "status": "PASS",
+        "seconds": 5.03,
+        "output_tail": [
+          "=== ELA-AV0.1 INTEGROVANÝ AUDIT ===",
+          "Súbory: 234",
+          "Python: 207",
+          "inventarizacia: OK",
+          "konfiguracia: OK",
+          "manifest: OK",
+          "staticka_analyza: OK",
+          "kontrakty: OK",
+          "testy: OK",
+          "riadiaci_cyklus: OK",
+          "Celkový stav: OK",
+          "Blokátory: žiadne",
+          "Ďalší krok: Rozšíriť kontrakty manifestu a doplniť testy chýbajúcich subsystémov.",
+          "Report: dokumentacia/orchestrator_integrity.json",
+          "Zmeny zdrojového kódu: žiadne"
+        ]
+      }
+    },
+    "manifest_engine": {
+      "path": "nastroje/diagnostika/manifest_engine.py",
+      "exists": true,
+      "dependencies": [
+        "integrity_orchestrator"
+      ],
+      "evidence": [
+        "Súbor čitateľný; AST parsovanie úspešné.",
+        "Všetky testy v test_manifest_engine.py prešli.",
+        "Smoke test nástroja prešiel."
+      ],
+      "status": "READY",
+      "sha256": "66a652b4f7d25d286fae2a79f6b19e0741f15a1fb5ce1449271a1237eeae89a6",
+      "syntax": "PASS",
+      "test_result": {
+        "returncode": 0,
+        "status": "PASS",
+        "seconds": 0.518,
+        "output_tail": [
+          "test_cyklus (test_manifest_engine.TestManifestEngine.test_cyklus) ... ok",
+          "test_duplicitne_id (test_manifest_engine.TestManifestEngine.test_duplicitne_id) ... ok",
+          "test_nezname_zavislosti (test_manifest_engine.TestManifestEngine.test_nezname_zavislosti) ... ok",
+          "test_platne_zavislosti (test_manifest_engine.TestManifestEngine.test_platne_zavislosti) ... ok",
+          "",
+          "----------------------------------------------------------------------",
+          "Ran 4 tests in 0.002s",
+          "",
+          "OK"
+        ]
+      },
+      "smoke_result": {
+        "returncode": 0,
+        "status": "PASS",
+        "seconds": 0.277,
+        "output_tail": [
+          "=== ELA-AV0.1 MANIFEST ENGINE ===",
+          "Moduly: 6",
+          "Existujúce cesty: 6",
+          "Chýbajúce cesty: 0",
+          "READY: 0",
+          "Neoverené: 6",
+          "Konfigurácia: OK",
+          "Testovacie súbory: 14",
+          "",
+          "=== PRIORITNÝ BACKLOG ===",
+          "5 | action_policy | PRESENT_UNVERIFIED | Overiť testami a integračným kontraktom.",
+          "5 | dependency_graph | PRESENT_UNVERIFIED | Overiť testami a integračným kontraktom.",
+          "5 | integrity_orchestrator | PRESENT_UNVERIFIED | Overiť testami a integračným kontraktom.",
+          "5 | manifest_engine | PRESENT_UNVERIFIED | Overiť testami a integračným kontraktom.",
+          "5 | plan_model | PRESENT_UNVERIFIED | Overiť testami a integračným kontraktom.",
+          "5 | unit_tests | PRESENT_UNVERIFIED | Overiť testami a integračným kontraktom.",
+          "",
+          "Report: dokumentacia/manifest_stav.json",
+          "Zdrojové moduly zmenené: 0"
+        ]
+      }
+    }
+  },
+  "full_test_suite": {
+    "returncode": 0,
+    "status": "PASS",
+    "seconds": 0.748,
+    "output_tail": [
+      "test_odmietnutie_neplatneho_typu (test_pouzivatelske_rozhranie.TestPouzivatelskeRozhranie.test_odmietnutie_neplatneho_typu) ... ok",
+      "test_odmietnutie_nepodporovanej_verzie (test_pouzivatelske_rozhranie.TestPouzivatelskeRozhranie.test_odmietnutie_nepodporovanej_verzie) ... ok",
+      "test_odmietnutie_odpovede_bez_ziadosti (test_pouzivatelske_rozhranie.TestPouzivatelskeRozhranie.test_odmietnutie_odpovede_bez_ziadosti) ... ok",
+      "test_odmietnutie_prazdneho_vstupu (test_pouzivatelske_rozhranie.TestPouzivatelskeRozhranie.test_odmietnutie_prazdneho_vstupu) ... ok",
+      "test_odmietnutie_prilis_dlheho_vstupu (test_pouzivatelske_rozhranie.TestPouzivatelskeRozhranie.test_odmietnutie_prilis_dlheho_vstupu) ... ok",
+      "test_po_ukonceni_nie_je_mozne_prijimat_vstup (test_pouzivatelske_rozhranie.TestPouzivatelskeRozhranie.test_po_ukonceni_nie_je_mozne_prijimat_vstup) ... ok",
+      "test_prijatie_textu (test_pouzivatelske_rozhranie.TestPouzivatelskeRozhranie.test_prijatie_textu) ... ok",
+      "test_spracovanie_spravnej_odpovede (test_pouzivatelske_rozhranie.TestPouzivatelskeRozhranie.test_spracovanie_spravnej_odpovede) ... ok",
+      "test_ukoncenie_relacie (test_pouzivatelske_rozhranie.TestPouzivatelskeRozhranie.test_ukoncenie_relacie) ... ok",
+      "test_vytvorenie_relacie (test_pouzivatelske_rozhranie.TestPouzivatelskeRozhranie.test_vytvorenie_relacie) ... ok",
+      "test_neovereny_modul_nedostane_pass (test_riadiaca_brana.TestRiadiacaBrana.test_neovereny_modul_nedostane_pass) ... ok",
+      "test_nezhoda_ready_zablokuje_branu (test_riadiaca_brana.TestRiadiacaBrana.test_nezhoda_ready_zablokuje_branu) ... ok",
+      "test_povolene_akcie_zablokuju_branu (test_riadiaca_brana.TestRiadiacaBrana.test_povolene_akcie_zablokuju_branu) ... ok",
+      "test_vsetky_kontroly_prejdu (test_riadiaca_brana.TestRiadiacaBrana.test_vsetky_kontroly_prejdu) ... ok",
+      "test_akcie_zostavaju_vypnute (test_rozhodovaci_cyklus.TestRozhodovaciCyklus.test_akcie_zostavaju_vypnute) ... ok",
+      "",
+      "----------------------------------------------------------------------",
+      "Ran 149 tests in 0.085s",
+      "",
+      "OK"
+    ]
+  },
+  "summary": {
+    "modules": 6,
+    "ready": 6,
+    "verified_not_ready": 0,
+    "failed": 0
+  },
+  "overall": "PASS",
+  "duration_seconds": 8.396,
+  "limitations": [
+    "READY znamená splnenie iba definovaných kontrol, nie produkčnú úplnosť.",
+    "Testy dokazujú iba správanie pokryté testami.",
+    "Žiadne externé modely ani hardvérové akcie sa nespúšťajú.",
+    "Zdrojové moduly sa automaticky neopravujú."
+  ]
+}

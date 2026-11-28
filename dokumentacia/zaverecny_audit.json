@@ -1,0 +1,104 @@
+{
+  "schema": "ela.zaverecny.audit.v1",
+  "created_at_utc": "2026-10-23T22:47:29.152840+00:00",
+  "project": "ELA-AV0.1",
+  "overall": "PASS_WITH_GAPS",
+  "summary": {
+    "checks_total": 14,
+    "checks_passed": 14,
+    "checks_failed": 0,
+    "phase_18_100_not_verified": 82,
+    "plan_ready_modules": [
+      "plan_model",
+      "action_policy",
+      "dependency_graph",
+      "unit_tests",
+      "integrity_orchestrator",
+      "manifest_engine"
+    ],
+    "plan_not_ready_modules": []
+  },
+  "checks": [
+    {
+      "id": "report_manifest",
+      "status": "PASS",
+      "detail": "Načítaný platný JSON objekt: dokumentacia/manifest_stav.json"
+    },
+    {
+      "id": "report_evidence",
+      "status": "PASS",
+      "detail": "Načítaný platný JSON objekt: dokumentacia/overenie_modulov.json"
+    },
+    {
+      "id": "report_plan",
+      "status": "PASS",
+      "detail": "Načítaný platný JSON objekt: dokumentacia/plan_uloh.json"
+    },
+    {
+      "id": "report_cycle",
+      "status": "PASS",
+      "detail": "Načítaný platný JSON objekt: dokumentacia/rozhodovaci_cyklus.json"
+    },
+    {
+      "id": "report_gate",
+      "status": "PASS",
+      "detail": "Načítaný platný JSON objekt: dokumentacia/brana_integrity.json"
+    },
+    {
+      "id": "report_phases",
+      "status": "PASS",
+      "detail": "Načítaný platný JSON objekt: dokumentacia/evidencia_etap_18_100.json"
+    },
+    {
+      "id": "config_parse",
+      "status": "PASS",
+      "detail": "TOML sa načítal"
+    },
+    {
+      "id": "security_defaults",
+      "status": "PASS",
+      "detail": "{'externe_modely': False, 'hardverove_akcie': False, 'vyzadovat_schvalenie_akcie': True}"
+    },
+    {
+      "id": "integration_gate",
+      "status": "PASS",
+      "detail": "{'status': 'PASS', 'summary': {'checks_total': 10, 'checks_passed': 10, 'checks_failed': 0, 'ready_modules': 6, 'not_ready_modules': []}, 'input_errors': []}"
+    },
+    {
+      "id": "plan_consistency",
+      "status": "PASS",
+      "detail": "{'mode': 'PLAN_ONLY', 'modules': 6, 'summary': {'total': 6, 'plan_eligible': 6, 'blocked': 0}}"
+    },
+    {
+      "id": "decision_cycle",
+      "status": "PASS",
+      "detail": "{'status': 'PASS', 'mode': 'READ_ONLY', 'explicit_execution_checks': [], 'action_execution_fields': {'mode': 'READ_ONLY'}}"
+    },
+    {
+      "id": "phase_evidence_consistency",
+      "status": "PASS",
+      "detail": "{'overall': 'INCOMPLETE', 'summary': {'phases_total': 83, 'phase_range': '18-100', 'passed': 1, 'blocked': 0, 'not_verified': 82, 'artifacts_present': 6, 'artifacts_total': 6}, 'blockers': []}"
+    },
+    {
+      "id": "python_syntax",
+      "status": "PASS",
+      "detail": "{'files_checked': 18, 'syntax_errors': []}"
+    },
+    {
+      "id": "pytest_suite",
+      "status": "PASS",
+      "detail": "{'command': ['/data/data/com.termux/files/usr/bin/python', '-m', 'pytest', '-q'], 'return_code': 0, 'output_tail': '.............................                                            [100%]\\n29 passed in 0.23s\\n'}"
+    }
+  ],
+  "source_modules_modified": false,
+  "external_models_called": false,
+  "hardware_actions_executed": false,
+  "deployments_performed": false,
+  "data_deleted": false,
+  "limitations": [
+    "Audit potvrdzuje iba uvedené kontroly a dostupné dôkazy.",
+    "PASS_WITH_GAPS neznamená dokončenie všetkých plánovaných funkcií.",
+    "AST kontrola syntaxe nie je bezpečnostný audit ani dôkaz správnosti.",
+    "Úspešné testy nepotvrdzujú automaticky všetky produkčné scenáre."
+  ]
+}

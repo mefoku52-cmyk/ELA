@@ -1,0 +1,23 @@
+{
+  "schema": "ela.rozhodovaci.cyklus.v1",
+  "mode": "READ_ONLY",
+  "plan": {
+    "total": 6,
+    "plan_eligible": 6,
+    "blocked": 0
+  },
+  "security": {
+    "externe_modely": false,
+    "hardverove_akcie": false,
+    "vyzadovat_schvalenie_akcie": true,
+    "plánovanie_povolené": true,
+    "vykonávanie_akcií_povolené": false
+  },
+  "status": "PASS",
+  "limitations": [
+    "Nevykonáva naplánované úlohy.",
+    "Nevolá externé modely.",
+    "Nespúšťa hardvérové akcie.",
+    "Nemení zdrojové moduly."
+  ]
+}

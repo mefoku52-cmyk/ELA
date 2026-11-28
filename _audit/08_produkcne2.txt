@@ -1,0 +1,28 @@
+BEZ_PRODUKCNEHO_IMPORTU (okrem __init__ a testov):
+  adaptery/openai/adapter.py
+  adaptery/opencode/rozhranie.py
+  adaptery/rozpoznavanie_reci/adapter.py
+  adaptery/synteza_reci/adapter.py
+  behove_prostredie/most.py
+  behove_prostredie/ulohy/spravca.py
+  jadro/planovanie/graf_zavislosti.py
+  jadro/spolocne/chyby.py
+  nastroje/diagnostika/evidence_engine.py
+  nastroje/diagnostika/evidencia_etap_18_100.py
+  nastroje/diagnostika/manifest_engine.py
+  nastroje/diagnostika/orchestrator_integrity.py
+  nastroje/diagnostika/riadiaca_brana.py
+  nastroje/diagnostika/rozhodovaci_cyklus.py
+  nastroje/diagnostika/zaverecny_audit.py
+  pamat/epizodicka/pamat.py
+  pamat/proceduralna/pamat.py
+  pamat/semanticka/pamat.py
+  pouzivatelske_rozhranie/rozhranie.py
+  pouzivatelske_rozhranie/udalosti.py
+  riadiaci_beh.py
+  rozhrania/protokol_klienta.py
+  vnimanie/audio/adapter.py
+  vnimanie/obraz/adapter.py
+  vnimanie/text/adapter.py
+  vstupny_bod.py
+POCET=26

@@ -1,0 +1,52 @@
+{
+  "schema": "ela.plan.uloh.v1",
+  "mode": "PLAN_ONLY",
+  "modules": [
+    {
+      "id": "plan_model",
+      "status": "READY",
+      "akcia": "POVOLENÉ_DO_PLÁNU",
+      "dôvod": "Dôkazy READY"
+    },
+    {
+      "id": "action_policy",
+      "status": "READY",
+      "akcia": "POVOLENÉ_DO_PLÁNU",
+      "dôvod": "Dôkazy READY"
+    },
+    {
+      "id": "dependency_graph",
+      "status": "READY",
+      "akcia": "POVOLENÉ_DO_PLÁNU",
+      "dôvod": "Dôkazy READY"
+    },
+    {
+      "id": "unit_tests",
+      "status": "READY",
+      "akcia": "POVOLENÉ_DO_PLÁNU",
+      "dôvod": "Dôkazy READY"
+    },
+    {
+      "id": "integrity_orchestrator",
+      "status": "READY",
+      "akcia": "POVOLENÉ_DO_PLÁNU",
+      "dôvod": "Dôkazy READY"
+    },
+    {
+      "id": "manifest_engine",
+      "status": "READY",
+      "akcia": "POVOLENÉ_DO_PLÁNU",
+      "dôvod": "Dôkazy READY"
+    }
+  ],
+  "summary": {
+    "total": 6,
+    "plan_eligible": 6,
+    "blocked": 0
+  },
+  "limitations": [
+    "Plánovač nič nespúšťa ani nemení.",
+    "Stav READY platí iba pre definované kontroly.",
+    "Neznámy formát manifestu sa nesmie potichu interpretovať."
+  ]
+}

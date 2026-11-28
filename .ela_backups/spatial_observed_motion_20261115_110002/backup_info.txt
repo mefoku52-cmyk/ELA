@@ -1,0 +1,3 @@
+ELA spatial observed motion
+Created: 20261115_110002
+Project: /data/data/com.termux/files/home/ELA-AV0.1

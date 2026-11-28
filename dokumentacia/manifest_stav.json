@@ -1,0 +1,220 @@
+{
+  "project": "ELA-AV0.1",
+  "generated_at_utc": "2026-11-14T23:02:46.886227+00:00",
+  "mode": "read_only_manifest_evaluation",
+  "config": {
+    "status": "OK",
+    "security_flags": {
+      "externe_modely": false,
+      "hardverove_akcie": false,
+      "vyzadovat_schvalenie_akcie": true
+    }
+  },
+  "dependency_order": [
+    "plan_model",
+    "action_policy",
+    "dependency_graph",
+    "unit_tests",
+    "integrity_orchestrator",
+    "manifest_engine"
+  ],
+  "modules": {
+    "plan_model": {
+      "id": "plan_model",
+      "path": "jadro/planovanie/model_planu.py",
+      "purpose": "Model a validácia plánov.",
+      "depends": [],
+      "exists": true,
+      "implemented": true,
+      "tests_passed": false,
+      "status": "PRESENT_UNVERIFIED",
+      "evidence": [
+        "Súbor existuje a syntax je platná."
+      ],
+      "syntax": "OK",
+      "sha256": "1d6dbe31e6fa67fe01043650b5d8403d861943fea7368d81a552c70efaca9ed2",
+      "lines": 125
+    },
+    "action_policy": {
+      "id": "action_policy",
+      "path": "bezpecnost/ochrana_akcii/politika_akcii.py",
+      "purpose": "Rozhodovanie o povolení akcií.",
+      "depends": [],
+      "exists": true,
+      "implemented": true,
+      "tests_passed": false,
+      "status": "PRESENT_UNVERIFIED",
+      "evidence": [
+        "Súbor existuje a syntax je platná."
+      ],
+      "syntax": "OK",
+      "sha256": "44c2be266a30f33800e023f0c769bd49ffe18757f707fa8ffd917820b1ccdc39",
+      "lines": 51
+    },
+    "dependency_graph": {
+      "id": "dependency_graph",
+      "path": "jadro/planovanie/graf_zavislosti.py",
+      "purpose": "Topologické radenie fáz.",
+      "depends": [
+        "plan_model"
+      ],
+      "exists": true,
+      "implemented": true,
+      "tests_passed": false,
+      "status": "PRESENT_UNVERIFIED",
+      "evidence": [
+        "Súbor existuje a syntax je platná."
+      ],
+      "syntax": "OK",
+      "sha256": "f395ce5c7a6fd4e48b0c2c8b1627704355f509c61f61effdcf0c1180baff6d50",
+      "lines": 73
+    },
+    "unit_tests": {
+      "id": "unit_tests",
+      "path": "testy/jednotkove",
+      "purpose": "Testy jadra a bezpečnostnej politiky.",
+      "depends": [
+        "plan_model",
+        "dependency_graph",
+        "action_policy"
+      ],
+      "exists": true,
+      "implemented": true,
+      "tests_passed": false,
+      "status": "PRESENT_UNVERIFIED",
+      "evidence": [],
+      "test_files": [
+        "testy/jednotkove/test_graf_zavislosti.py",
+        "testy/jednotkove/test_manifest_engine.py",
+        "testy/jednotkove/test_p0_adaptery.py",
+        "testy/jednotkove/test_p0_integracia.py",
+        "testy/jednotkove/test_p0_multimodal.py",
+        "testy/jednotkove/test_p0_protokol_klienta.py",
+        "testy/jednotkove/test_p0_tok_end_to_end.py",
+        "testy/jednotkove/test_p0_udalosti.py",
+        "testy/jednotkove/test_planovac_uloh.py",
+        "testy/jednotkove/test_planovanie.py",
+        "testy/jednotkove/test_politika_akcii.py",
+        "testy/jednotkove/test_pouzivatelske_rozhranie.py",
+        "testy/jednotkove/test_riadiaca_brana.py",
+        "testy/jednotkove/test_rozhodovaci_cyklus.py"
+      ]
+    },
+    "integrity_orchestrator": {
+      "id": "integrity_orchestrator",
+      "path": "nastroje/diagnostika/orchestrator_integrity.py",
+      "purpose": "Integrovaná validácia projektu.",
+      "depends": [
+        "plan_model",
+        "dependency_graph",
+        "action_policy"
+      ],
+      "exists": true,
+      "implemented": true,
+      "tests_passed": false,
+      "status": "PRESENT_UNVERIFIED",
+      "evidence": [
+        "Súbor existuje a syntax je platná."
+      ],
+      "syntax": "OK",
+      "sha256": "c86611ce718e1a5fda47aee63015cf73449c209dc3122ed6b681c7343d61ea74",
+      "lines": 322
+    },
+    "manifest_engine": {
+      "id": "manifest_engine",
+      "path": "nastroje/diagnostika/manifest_engine.py",
+      "purpose": "Vyhodnotenie manifestu a ďalších úloh.",
+      "depends": [
+        "integrity_orchestrator"
+      ],
+      "exists": true,
+      "implemented": true,
+      "tests_passed": false,
+      "status": "PRESENT_UNVERIFIED",
+      "evidence": [
+        "Súbor existuje a syntax je platná."
+      ],
+      "syntax": "OK",
+      "sha256": "66a652b4f7d25d286fae2a79f6b19e0741f15a1fb5ce1449271a1237eeae89a6",
+      "lines": 299
+    }
+  },
+  "test_inventory": {
+    "count": 14,
+    "files": [
+      "testy/jednotkove/test_graf_zavislosti.py",
+      "testy/jednotkove/test_manifest_engine.py",
+      "testy/jednotkove/test_p0_adaptery.py",
+      "testy/jednotkove/test_p0_integracia.py",
+      "testy/jednotkove/test_p0_multimodal.py",
+      "testy/jednotkove/test_p0_protokol_klienta.py",
+      "testy/jednotkove/test_p0_tok_end_to_end.py",
+      "testy/jednotkove/test_p0_udalosti.py",
+      "testy/jednotkove/test_planovac_uloh.py",
+      "testy/jednotkove/test_planovanie.py",
+      "testy/jednotkove/test_politika_akcii.py",
+      "testy/jednotkove/test_pouzivatelske_rozhranie.py",
+      "testy/jednotkove/test_riadiaca_brana.py",
+      "testy/jednotkove/test_rozhodovaci_cyklus.py"
+    ],
+    "status": "PRESENT_NOT_EXECUTED"
+  },
+  "backlog": [
+    {
+      "id": "action_policy",
+      "status": "PRESENT_UNVERIFIED",
+      "path": "bezpecnost/ochrana_akcii/politika_akcii.py",
+      "priority": 5,
+      "next_action": "Overiť testami a integračným kontraktom."
+    },
+    {
+      "id": "dependency_graph",
+      "status": "PRESENT_UNVERIFIED",
+      "path": "jadro/planovanie/graf_zavislosti.py",
+      "priority": 5,
+      "next_action": "Overiť testami a integračným kontraktom."
+    },
+    {
+      "id": "integrity_orchestrator",
+      "status": "PRESENT_UNVERIFIED",
+      "path": "nastroje/diagnostika/orchestrator_integrity.py",
+      "priority": 5,
+      "next_action": "Overiť testami a integračným kontraktom."
+    },
+    {
+      "id": "manifest_engine",
+      "status": "PRESENT_UNVERIFIED",
+      "path": "nastroje/diagnostika/manifest_engine.py",
+      "priority": 5,
+      "next_action": "Overiť testami a integračným kontraktom."
+    },
+    {
+      "id": "plan_model",
+      "status": "PRESENT_UNVERIFIED",
+      "path": "jadro/planovanie/model_planu.py",
+      "priority": 5,
+      "next_action": "Overiť testami a integračným kontraktom."
+    },
+    {
+      "id": "unit_tests",
+      "status": "PRESENT_UNVERIFIED",
+      "path": "testy/jednotkove",
+      "priority": 5,
+      "next_action": "Overiť testami a integračným kontraktom."
+    }
+  ],
+  "summary": {
+    "modules": 6,
+    "present": 6,
+    "missing": 0,
+    "ready": 0,
+    "unverified": 6
+  },
+  "limitations": [
+    "Pritomnosť súboru nepreukazuje úplnú implementáciu.",
+    "Testy sa v tomto nástroji nespúšťajú.",
+    "READY sa neprideľuje bez samostatného dôkazu úspešných testov.",
+    "Katalóg je explicitný a nepokrýva automaticky všetky adresáre.",
+    "Žiadny zdrojový modul sa nevytvára ani neprepisuje."
+  ]
+}

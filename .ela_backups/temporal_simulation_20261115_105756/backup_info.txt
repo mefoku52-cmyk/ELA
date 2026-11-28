@@ -1,0 +1,4 @@
+ELA temporal simulation fix
+Created: 20261115_105756
+Project: /data/data/com.termux/files/home/ELA-AV0.1
+Python: Python 3.14.8

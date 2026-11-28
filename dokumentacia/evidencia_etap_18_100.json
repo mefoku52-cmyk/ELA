@@ -1,0 +1,722 @@
+{
+  "schema": "ela.etapy.18-100.v1",
+  "created_at": "2026-10-23T22:47:26.858267+00:00",
+  "overall": "INCOMPLETE",
+  "mode": "READ_ONLY",
+  "summary": {
+    "phases_total": 83,
+    "phase_range": "18-100",
+    "passed": 1,
+    "blocked": 0,
+    "not_verified": 82,
+    "artifacts_present": 6,
+    "artifacts_total": 6
+  },
+  "artifacts": {
+    "manifest": {
+      "path": "dokumentacia/manifest_stav.json",
+      "exists": true
+    },
+    "evidence": {
+      "path": "dokumentacia/overenie_modulov.json",
+      "exists": true
+    },
+    "plan": {
+      "path": "dokumentacia/plan_uloh.json",
+      "exists": true
+    },
+    "cycle": {
+      "path": "dokumentacia/rozhodovaci_cyklus.json",
+      "exists": true
+    },
+    "gate": {
+      "path": "dokumentacia/brana_integrity.json",
+      "exists": true
+    },
+    "config": {
+      "path": "konfiguracia/vychodzie_hodnoty.toml",
+      "exists": true
+    }
+  },
+  "current_blockers": [],
+  "phases": [
+    {
+      "phase": 18,
+      "name": "Diagnostika integračnej brány",
+      "criterion": "Kontrola dôvodov BLOCKED v aktuálnom reporte.",
+      "status": "PASS",
+      "evidence": [
+        "Report brány neuvádza BLOCKED."
+      ]
+    },
+    {
+      "phase": 19,
+      "name": "Opakovateľnosť testov",
+      "criterion": "Overiť stabilné výsledky pri opakovanom spustení.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 20,
+      "name": "Bezpečnostné invarianty",
+      "criterion": "Potvrdiť, že akcie ostávajú vypnuté.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 21,
+      "name": "Konzistencia manifestu",
+      "criterion": "Porovnať deklarované moduly so skutočnými súbormi.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 22,
+      "name": "Úplnosť dôkazov",
+      "criterion": "Prepojiť každý stav READY s konkrétnym dôkazom.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 23,
+      "name": "Kontrola závislostí",
+      "criterion": "Overiť neznáme závislosti a cykly.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 24,
+      "name": "Validácia identifikátorov",
+      "criterion": "Odmietnuť duplicitné identifikátory.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 25,
+      "name": "Validácia schémy reportov",
+      "criterion": "Definovať a kontrolovať verzie schém.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 26,
+      "name": "Politika čítania",
+      "criterion": "Overiť prednosť režimu iba čítania.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 27,
+      "name": "Schvaľovanie zápisov",
+      "criterion": "Zápisy vyžadujú explicitné schválenie.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 28,
+      "name": "Odmietnutie neznámych akcií",
+      "criterion": "Neznáme akcie musia byť odmietnuté.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 29,
+      "name": "Audit rozhodnutí",
+      "criterion": "Zaznamenávať dôvody povolenia a odmietnutia.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 30,
+      "name": "Minimalizácia oprávnení",
+      "criterion": "Oddeliť diagnostiku od vykonávania.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 31,
+      "name": "Ochrana tajomstiev",
+      "criterion": "Testovať redakciu tokenov a citlivých hodnôt.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 32,
+      "name": "Kontrola konfigurácie",
+      "criterion": "Overiť predvolené bezpečnostné hodnoty.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 33,
+      "name": "Ochrana proti neplatným vstupom",
+      "criterion": "Odmietať poškodené a neúplné vstupy.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 34,
+      "name": "Bezpečná práca so súbormi",
+      "criterion": "Kontrolovať cesty a povolené výstupy.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 35,
+      "name": "Integrita reportov",
+      "criterion": "Overiť konzistentné a atomické zápisy reportov.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 36,
+      "name": "Plánovanie úloh",
+      "criterion": "Overiť tvorbu plánu bez vykonania úloh.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 37,
+      "name": "Poradie úloh",
+      "criterion": "Dodržať topologické poradie závislostí.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 38,
+      "name": "Blokované úlohy",
+      "criterion": "Blokovať úlohy bez splnených predpokladov.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 39,
+      "name": "Rozpoznanie cyklov",
+      "criterion": "Odmietnuť cyklické závislosti.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 40,
+      "name": "Prioritizácia",
+      "criterion": "Definovať reprodukovateľné pravidlá priorít.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 41,
+      "name": "Správa neúspešných úloh",
+      "criterion": "Zaznamenať chybu bez automatickej opravy.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 42,
+      "name": "Opakovanie úloh",
+      "criterion": "Definovať bezpečné pravidlá opakovania.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 43,
+      "name": "Časové limity",
+      "criterion": "Definovať limity pre dlhé úlohy.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 44,
+      "name": "Zrušenie úlohy",
+      "criterion": "Bezpečne ukončiť prerušenú úlohu.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 45,
+      "name": "Súhrn plánu",
+      "criterion": "Porovnať plán s výsledkami vykonania, ak existujú.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 46,
+      "name": "Štruktúra pamäte",
+      "criterion": "Definovať typy a vlastníctvo uložených údajov.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 47,
+      "name": "Pôvod údajov",
+      "criterion": "Zaznamenať zdroj každého uloženého faktu.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 48,
+      "name": "Časová platnosť",
+      "criterion": "Rozlíšiť aktuálne a zastarané údaje.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 49,
+      "name": "Konzistencia pamäte",
+      "criterion": "Detegovať rozporné záznamy.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 50,
+      "name": "Mazanie údajov",
+      "criterion": "Definovať riadené mazanie až po schválení.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 51,
+      "name": "Ochrana súkromia",
+      "criterion": "Minimalizovať osobné a citlivé údaje.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 52,
+      "name": "Audit pamäte",
+      "criterion": "Zaznamenávať zmeny bez úniku tajomstiev.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 53,
+      "name": "Obnova stavu",
+      "criterion": "Definovať bezpečnú obnovu z overených údajov.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 54,
+      "name": "Verzovanie schém",
+      "criterion": "Zabezpečiť kompatibilitu medzi verziami.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 55,
+      "name": "Retencia údajov",
+      "criterion": "Definovať lehoty uchovávania.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 56,
+      "name": "Rozhrania adaptérov",
+      "criterion": "Definovať kontrakty pre externé adaptéry.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 57,
+      "name": "Izolácia adaptérov",
+      "criterion": "Oddeliť chyby adaptérov od jadra.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 58,
+      "name": "Časové limity adaptérov",
+      "criterion": "Zabrániť neobmedzenému čakaniu.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 59,
+      "name": "Validácia odpovedí",
+      "criterion": "Overovať typ a štruktúru výsledkov.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 60,
+      "name": "Opakovateľné adaptéry",
+      "criterion": "Testovať deterministické správanie.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 61,
+      "name": "Rozhranie API",
+      "criterion": "Definovať explicitné vstupné kontrakty.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 62,
+      "name": "Autorizácia API",
+      "criterion": "Overiť oprávnenia pred citlivými operáciami.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 63,
+      "name": "Validácia požiadaviek",
+      "criterion": "Odmietať neplatné a nadmerné vstupy.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 64,
+      "name": "Obmedzenie požiadaviek",
+      "criterion": "Definovať limity frekvencie a veľkosti.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 65,
+      "name": "Záznamy API",
+      "criterion": "Zaznamenávať udalosti bez citlivých hodnôt.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 66,
+      "name": "Kognitívne moduly",
+      "criterion": "Definovať hranice medzi plánovaním a inferenciou.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 67,
+      "name": "Neistota",
+      "criterion": "Odlišovať overené fakty od hypotéz.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 68,
+      "name": "Zdôvodnenie rozhodnutí",
+      "criterion": "Ukladať stručné, kontrolovateľné dôvody.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 69,
+      "name": "Konfliktné ciele",
+      "criterion": "Definovať pravidlá riešenia konfliktov.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 70,
+      "name": "Hodnotenie výsledkov",
+      "criterion": "Porovnávať výsledok s očakávaným kontraktom.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 71,
+      "name": "Detekcia odchýlok",
+      "criterion": "Rozpoznať rozdiel medzi očakávaným a skutočným stavom.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 72,
+      "name": "Ochrana pred cyklom",
+      "criterion": "Zastaviť opakované neproduktívne plánovanie.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 73,
+      "name": "Ľudské schválenie",
+      "criterion": "Vyžadovať schválenie rizikových operácií.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 74,
+      "name": "Vysvetliteľné blokovanie",
+      "criterion": "Uviesť dôvod každého blokovania.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 75,
+      "name": "Kognitívne regresné testy",
+      "criterion": "Testovať predchádzajúce známe zlyhania.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 76,
+      "name": "Integračný kontrakt",
+      "criterion": "Definovať spoločný kontrakt komponentov.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 77,
+      "name": "Chybové hranice",
+      "criterion": "Izolovať chyby medzi komponentmi.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 78,
+      "name": "Čiastočné zlyhanie",
+      "criterion": "Bezpečne spracovať nedostupný komponent.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 79,
+      "name": "Korelácia behov",
+      "criterion": "Priradiť reporty ku konkrétnemu behu.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 80,
+      "name": "Detekcia zastaraných reportov",
+      "criterion": "Nepoužiť neaktuálny dôkaz ako aktuálny.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 81,
+      "name": "Deterministický výstup",
+      "criterion": "Obmedziť náhodné rozdiely v reportoch.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 82,
+      "name": "Testovacie pokrytie",
+      "criterion": "Zmapovať kontrakty na testy.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 83,
+      "name": "Testy odolnosti",
+      "criterion": "Testovať chybné, prázdne a poškodené vstupy.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 84,
+      "name": "Testy regresie",
+      "criterion": "Zachovať testy už opravených chýb.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 85,
+      "name": "Testy celého cyklu",
+      "criterion": "Overiť celý tok od vstupu po report.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 86,
+      "name": "Reprodukovateľné prostredie",
+      "criterion": "Zdokumentovať verzie a závislosti.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 87,
+      "name": "Kontrola závislostí balíkov",
+      "criterion": "Vyhodnotiť riziká knižníc.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 88,
+      "name": "Kontrola tajomstiev v repozitári",
+      "criterion": "Hľadať možné úniky bez vypisovania hodnôt.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 89,
+      "name": "Kontrola ciest",
+      "criterion": "Zabrániť neautorizovanému zápisu mimo projektu.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 90,
+      "name": "Kontrola oprávnení",
+      "criterion": "Minimalizovať prístupové práva.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 91,
+      "name": "Obnova po zlyhaní",
+      "criterion": "Zdokumentovať bezpečné zotavenie.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 92,
+      "name": "Prevádzkové monitorovanie",
+      "criterion": "Definovať merateľné signály zdravia.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 93,
+      "name": "Prevádzkové limity",
+      "criterion": "Definovať limity CPU, pamäte a času.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 94,
+      "name": "Postup nasadenia",
+      "criterion": "Vyžadovať samostatné schválenie nasadenia.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 95,
+      "name": "Návrat po nasadení",
+      "criterion": "Definovať a testovať rollback.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 96,
+      "name": "Akceptačné kritériá",
+      "criterion": "Definovať merateľné podmienky dokončenia.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 97,
+      "name": "Bezpečnostná revízia",
+      "criterion": "Vyžadovať kontrolu rizík pred produkciou.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 98,
+      "name": "Integračná akceptácia",
+      "criterion": "Overiť všetky povinné kontrakty.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 99,
+      "name": "Nezávislé overenie",
+      "criterion": "Oddeliť výsledok testov od tvrdenia autora.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    },
+    {
+      "phase": 100,
+      "name": "Záverečné rozhodnutie",
+      "criterion": "Vydať PASS iba pri splnení všetkých povinných kritérií.",
+      "status": "NOT_VERIFIED",
+      "evidence": [],
+      "note": "Vyžaduje samostatnú implementáciu alebo konkrétny testovací dôkaz."
+    }
+  ],
+  "safety": {
+    "existing_source_modules_modified": false,
+    "external_models_called": false,
+    "hardware_actions_executed": false,
+    "deployments_performed": false,
+    "data_deleted": false
+  },
+  "interpretation": [
+    "Tento report je evidencia etáp, nie tvrdenie, že všetkých 83 etáp je implementovaných.",
+    "Etapa dostane PASS až po definovanom overení.",
+    "NOT_VERIFIED neznamená úspech ani zlyhanie; znamená chýbajúci dôkaz.",
+    "Žiadny produkčný ani hardvérový úkon sa nevykonáva."
+  ]
+}

@@ -1,0 +1,1864 @@
+{
+  "projekt": "ELA-AV0.1",
+  "stav": "VYŽADUJE_POZORNOSŤ",
+  "fazy": {
+    "staticka_analyza": {
+      "stav": "CHYBA",
+      "pocet_python_suborov": 248,
+      "chyby": [
+        {
+          "subor": ".backup/orchestrator_poškodeny.py",
+          "chyba": "invalid syntax (orchestrator_poškodeny.py, line 1)"
+        }
+      ],
+      "moduly": [
+        {
+          "subor": ".ela_backups/ELA15_STEP05_20261115_112442/jadro/mentalna_similace/similace.py",
+          "triedy": [
+            "SimulacnyScenario",
+            "SimulacnyVysledok",
+            "KonfiguraciaSimulacie",
+            "MentalnaSimulacia"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": ".ela_backups/ELA15_STEP05_20261115_112442/jadro/spatial/spatialni_uvahovanie.py",
+          "triedy": [
+            "PriestorovyObjekt",
+            "PriestorovyVzťah",
+            "PriestorovyRamek",
+            "PriestorovýModel",
+            "SpatialnyUvahovanie"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": ".ela_backups/ELA15_STEP05_20261115_112442/jadro/temporal/temporal_uvahovanie.py",
+          "triedy": [
+            "TemporalnyVlak",
+            "TemporalnySpojenie",
+            "TemporalnyModel",
+            "TemporalnyVýsledok",
+            "TemporalnyReasoning"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": ".ela_backups/ELA15_STEP05_20261115_112442/testy/jednotkove/test_spatialni_uvahovanie.py",
+          "triedy": [
+            "TestPriestorovyObjekt",
+            "TestPriestorovyVzťah",
+            "TestPriestorovyRamek",
+            "TestPriestorovýModel",
+            "TestSpatialnyUvahovanie",
+            "TestSpatialnyUvahovanieIntegration"
+          ],
+          "funkcie": [
+            "test_roundtrip_priestorovy_objekt",
+            "test_vzdialenosť_vypočítaná_triangle"
+          ]
+        },
+        {
+          "subor": ".ela_backups/ELA15_STEP05_20261115_112442/testy/jednotkove/test_temporalni_uvahovanie.py",
+          "triedy": [
+            "TestTemporalnyVlak",
+            "TestTemporalnySpojenie",
+            "TestTemporalnyModel",
+            "TestTemporalnyReasoning",
+            "TestTemporalnyVýsledok",
+            "TestTemporalnyReasoningIntegration"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": ".ela_backups/ELA15_STEP10_20261115_112442/jadro/mentalna_similace/similace.py",
+          "triedy": [
+            "SimulacnyScenario",
+            "SimulacnyVysledok",
+            "KonfiguraciaSimulacie",
+            "MentalnaSimulacia"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": ".ela_backups/ELA15_STEP10_20261115_112442/jadro/spatial/spatialni_uvahovanie.py",
+          "triedy": [
+            "PriestorovyObjekt",
+            "PriestorovyVzťah",
+            "PriestorovyRamek",
+            "PriestorovýModel",
+            "SpatialnyUvahovanie"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": ".ela_backups/ELA15_STEP10_20261115_112442/jadro/temporal/temporal_uvahovanie.py",
+          "triedy": [
+            "TemporalnyVlak",
+            "TemporalnySpojenie",
+            "TemporalnyModel",
+            "TemporalnyVýsledok",
+            "TemporalnyReasoning"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": ".ela_backups/ELA15_STEP10_20261115_112442/testy/jednotkove/test_spatialni_uvahovanie.py",
+          "triedy": [
+            "TestPriestorovyObjekt",
+            "TestPriestorovyVzťah",
+            "TestPriestorovyRamek",
+            "TestPriestorovýModel",
+            "TestSpatialnyUvahovanie",
+            "TestSpatialnyUvahovanieIntegration"
+          ],
+          "funkcie": [
+            "test_roundtrip_priestorovy_objekt",
+            "test_vzdialenosť_vypočítaná_triangle"
+          ]
+        },
+        {
+          "subor": ".ela_backups/ELA15_STEP10_20261115_112442/testy/jednotkove/test_temporalni_uvahovanie.py",
+          "triedy": [
+            "TestTemporalnyVlak",
+            "TestTemporalnySpojenie",
+            "TestTemporalnyModel",
+            "TestTemporalnyReasoning",
+            "TestTemporalnyVýsledok",
+            "TestTemporalnyReasoningIntegration"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": ".ela_backups/ELA15_STEP15_20261115_112442/jadro/mentalna_similace/similace.py",
+          "triedy": [
+            "SimulacnyScenario",
+            "SimulacnyVysledok",
+            "KonfiguraciaSimulacie",
+            "MentalnaSimulacia"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": ".ela_backups/ELA15_STEP15_20261115_112442/jadro/spatial/spatialni_uvahovanie.py",
+          "triedy": [
+            "PriestorovyObjekt",
+            "PriestorovyVzťah",
+            "PriestorovyRamek",
+            "PriestorovýModel",
+            "SpatialnyUvahovanie"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": ".ela_backups/ELA15_STEP15_20261115_112442/jadro/temporal/temporal_uvahovanie.py",
+          "triedy": [
+            "TemporalnyVlak",
+            "TemporalnySpojenie",
+            "TemporalnyModel",
+            "TemporalnyVýsledok",
+            "TemporalnyReasoning"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": ".ela_backups/ELA15_STEP15_20261115_112442/testy/jednotkove/test_spatialni_uvahovanie.py",
+          "triedy": [
+            "TestPriestorovyObjekt",
+            "TestPriestorovyVzťah",
+            "TestPriestorovyRamek",
+            "TestPriestorovýModel",
+            "TestSpatialnyUvahovanie",
+            "TestSpatialnyUvahovanieIntegration"
+          ],
+          "funkcie": [
+            "test_roundtrip_priestorovy_objekt",
+            "test_vzdialenosť_vypočítaná_triangle"
+          ]
+        },
+        {
+          "subor": ".ela_backups/ELA15_STEP15_20261115_112442/testy/jednotkove/test_temporalni_uvahovanie.py",
+          "triedy": [
+            "TestTemporalnyVlak",
+            "TestTemporalnySpojenie",
+            "TestTemporalnyModel",
+            "TestTemporalnyReasoning",
+            "TestTemporalnyVýsledok",
+            "TestTemporalnyReasoningIntegration"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": ".ela_backups/spatial_observed_motion_20261115_110002/spatialni_uvahovanie.py",
+          "triedy": [
+            "PriestorovyObjekt",
+            "PriestorovyVzťah",
+            "PriestorovyRamek",
+            "PriestorovýModel",
+            "SpatialnyUvahovanie"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": ".ela_backups/spatial_observed_motion_20261115_110002/test_spatialni_uvahovanie.py",
+          "triedy": [
+            "TestPriestorovyObjekt",
+            "TestPriestorovyVzťah",
+            "TestPriestorovyRamek",
+            "TestPriestorovýModel",
+            "TestSpatialnyUvahovanie",
+            "TestSpatialnyUvahovanieIntegration"
+          ],
+          "funkcie": [
+            "test_roundtrip_priestorovy_objekt",
+            "test_vzdialenosť_vypočítaná_triangle"
+          ]
+        },
+        {
+          "subor": ".ela_backups/spatial_prediction_feedback_20261115_110428/spatialni_uvahovanie.py",
+          "triedy": [
+            "PriestorovyObjekt",
+            "PriestorovyVzťah",
+            "PriestorovyRamek",
+            "PriestorovýModel",
+            "SpatialnyUvahovanie"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": ".ela_backups/spatial_prediction_feedback_20261115_110428/test_spatialni_uvahovanie.py",
+          "triedy": [
+            "TestPriestorovyObjekt",
+            "TestPriestorovyVzťah",
+            "TestPriestorovyRamek",
+            "TestPriestorovýModel",
+            "TestSpatialnyUvahovanie",
+            "TestSpatialnyUvahovanieIntegration"
+          ],
+          "funkcie": [
+            "test_roundtrip_priestorovy_objekt",
+            "test_vzdialenosť_vypočítaná_triangle"
+          ]
+        },
+        {
+          "subor": ".ela_backups/temporal_simulation_20261115_105756/temporal_uvahovanie.py",
+          "triedy": [
+            "TemporalnyVlak",
+            "TemporalnySpojenie",
+            "TemporalnyModel",
+            "TemporalnyVýsledok",
+            "TemporalnyReasoning"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": ".ela_backups/temporal_simulation_20261115_105756/test_temporalni_uvahovanie.py",
+          "triedy": [
+            "TestTemporalnyVlak",
+            "TestTemporalnySpojenie",
+            "TestTemporalnyModel",
+            "TestTemporalnyReasoning",
+            "TestTemporalnyVýsledok",
+            "TestTemporalnyReasoningIntegration"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "_audit/doplnit_init.py",
+          "triedy": [],
+          "funkcie": [
+            "main"
+          ]
+        },
+        {
+          "subor": "_audit/inventar.py",
+          "triedy": [],
+          "funkcie": [
+            "subory",
+            "sha",
+            "prazdne_telo",
+            "je_abstraktna",
+            "analyzuj",
+            "main"
+          ]
+        },
+        {
+          "subor": "_audit/inventura.py",
+          "triedy": [],
+          "funkcie": [
+            "main"
+          ]
+        },
+        {
+          "subor": "_audit/kandidati.py",
+          "triedy": [],
+          "funkcie": [
+            "skip",
+            "main"
+          ]
+        },
+        {
+          "subor": "_audit/over_doplnenie.py",
+          "triedy": [],
+          "funkcie": [
+            "main"
+          ]
+        },
+        {
+          "subor": "_audit/patch_udalosti.py",
+          "triedy": [],
+          "funkcie": [
+            "main"
+          ]
+        },
+        {
+          "subor": "_audit/porovnaj_pyc.py",
+          "triedy": [],
+          "funkcie": [
+            "prejdi",
+            "info",
+            "main"
+          ]
+        },
+        {
+          "subor": "_audit/prazdne.py",
+          "triedy": [],
+          "funkcie": [
+            "main"
+          ]
+        },
+        {
+          "subor": "_audit/produkcne.py",
+          "triedy": [],
+          "funkcie": [
+            "main"
+          ]
+        },
+        {
+          "subor": "_audit/produkcne2.py",
+          "triedy": [],
+          "funkcie": [
+            "main"
+          ]
+        },
+        {
+          "subor": "_audit/skuska_toku.py",
+          "triedy": [],
+          "funkcie": [
+            "over",
+            "sha",
+            "scenar",
+            "main"
+          ]
+        },
+        {
+          "subor": "_audit/zavislosti.py",
+          "triedy": [],
+          "funkcie": [
+            "modname",
+            "package_of",
+            "main"
+          ]
+        },
+        {
+          "subor": "adaptery/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "adaptery/hardver/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "adaptery/model_externy/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "adaptery/model_externy/rozhranie.py",
+          "triedy": [
+            "PoziadavkaNaModel",
+            "OdpovedModelu",
+            "PoskytovatelModelu"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "adaptery/model_lokalny/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "adaptery/model_vzdialeny/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "adaptery/openai/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "adaptery/openai/adapter.py",
+          "triedy": [
+            "OpenAIAdapter"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "adaptery/opencode/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "adaptery/opencode/rozhranie.py",
+          "triedy": [
+            "ProjektovyKontext",
+            "PracovnaRelacia",
+            "OpenCodeRozhranie"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "adaptery/rozpoznavanie_reci/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "adaptery/rozpoznavanie_reci/adapter.py",
+          "triedy": [
+            "StavAdaptera",
+            "BackendRozpoznávaniaReči",
+            "AdapterRozpoznávaniaReči"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "adaptery/simulator_robota/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "adaptery/synteza_reci/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "adaptery/synteza_reci/adapter.py",
+          "triedy": [
+            "StavSyntezy",
+            "BackendSyntezyReči",
+            "AdapterSyntezyReči"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "api/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "api/autorizacia/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "api/autorizacia/autorizacia.py",
+          "triedy": [
+            "VysledokAutorizacie",
+            "Autorizacia"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "api/overenie_totoznosti/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "api/rozhranie/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "api/rozhranie/api.py",
+          "triedy": [
+            "APIOdpoved",
+            "APIRozhranie"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "api/trasy/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "api/validacia/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "api/validacia/validator.py",
+          "triedy": [],
+          "funkcie": [
+            "validuj_pozadavku"
+          ]
+        },
+        {
+          "subor": "behove_prostredie/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "behove_prostredie/aplikacia/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "behove_prostredie/executor/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "behove_prostredie/executor/executor.py",
+          "triedy": [
+            "StavAkcie",
+            "VysledokAkcie",
+            "Executor"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "behove_prostredie/medziprocesova_komunikacia/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "behove_prostredie/most.py",
+          "triedy": [
+            "MostSystemu"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "behove_prostredie/orchestrator.py",
+          "triedy": [
+            "KontextBehu",
+            "SystemELA"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "behove_prostredie/udalosti/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "behove_prostredie/ulohy/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "behove_prostredie/ulohy/spravca.py",
+          "triedy": [
+            "VysledokUlohy",
+            "SpravcaUloh"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "behove_prostredie/zdravie/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "behove_prostredie/zivotny_cyklus/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "behove_prostredie/zivotny_cyklus/spravca.py",
+          "triedy": [
+            "StavKomponentu",
+            "SpravcaZivotnehoCyklu"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "bezpecnost/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "bezpecnost/audit/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "bezpecnost/bezpecnostne_pravidla/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "bezpecnost/limity_zdrojov/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "bezpecnost/nudzove_zastavenie/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "bezpecnost/nudzove_zastavenie/stav.py",
+          "triedy": [
+            "StavNudzovehoZastavenia"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "bezpecnost/ochrana_akcii/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "bezpecnost/ochrana_akcii/politika_akcii.py",
+          "triedy": [
+            "Rozhodnutie"
+          ],
+          "funkcie": [
+            "rozhodni_o_akcii"
+          ]
+        },
+        {
+          "subor": "bezpecnost/opravnenia/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "bezpecnost/runtime/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "bezpecnost/runtime/kontrola.py",
+          "triedy": [
+            "VysledokKontroly",
+            "BezpecnostnyRuntime"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "dokumentacia/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "dokumentacia/rozhodnutia/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "dokumentacia/vyskum/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "ela_add_temporal_spatial.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "ela_biologicky_vyskum/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "ela_biologicky_vyskum/dokazy/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "ela_biologicky_vyskum/etika/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "ela_biologicky_vyskum/literatura/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "ela_diag_temporal_spatial.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "ela_fix_orchestrator.py",
+          "triedy": [],
+          "funkcie": [
+            "sha256"
+          ]
+        },
+        {
+          "subor": "ela_verify_flow.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "experimenty/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "experimenty/ablatia/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "experimenty/analyza/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "experimenty/protokoly/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "experimenty/register/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "experimenty/zakladne_kontroly/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "jadro/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "jadro/globalny_priestor/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "jadro/globalny_priestor/priestor.py",
+          "triedy": [
+            "GlobalnyPriestor"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "jadro/hypoteza/hypotety.py",
+          "triedy": [
+            "HypotetickyVysledok",
+            "KonfiguráciaHypotéz",
+            "HypotetickyModul"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "jadro/jazyk/jazyk.py",
+          "triedy": [
+            "SlovnyZasob",
+            "GramatikaSlovensky",
+            "VysledokJazika",
+            "JazykovaInteligencia"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "jadro/kauzalne/kauzalne.py",
+          "triedy": [
+            "KauzálnyUzol",
+            "KauzálnaHran",
+            "KauzálnyModel",
+            "KauzálnyModul"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "jadro/kognicia/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "jadro/kognicia/jadro.py",
+          "triedy": [
+            "VysledokSpracovania",
+            "KognitivneJadro"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "jadro/mentalna_similace/similace.py",
+          "triedy": [
+            "SimulacnyScenario",
+            "SimulacnyVysledok",
+            "KonfiguraciaSimulacie",
+            "MentalnaSimulacia"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "jadro/metakognicia/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "jadro/metakognicia/vrstva.py",
+          "triedy": [
+            "HodnotenieKvality",
+            "MetakognitivnaVrstva"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "jadro/model_seba/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "jadro/model_seba/model_seba.py",
+          "triedy": [
+            "StavSchopnosti",
+            "ModelSeba"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "jadro/opakovane_spracovanie/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "jadro/opakovane_spracovanie/slucka.py",
+          "triedy": [
+            "VysledokOpakovania",
+            "OpakovaneSpracovanie"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "jadro/planning/adaptivne_planovanie.py",
+          "triedy": [
+            "AlternativnyPlan",
+            "KonfiguráciaPlanovania",
+            "AdaptívnyPlanovač"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "jadro/planovanie/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "jadro/planovanie/graf_zavislosti.py",
+          "triedy": [],
+          "funkcie": [
+            "usporiadaj_fazy"
+          ]
+        },
+        {
+          "subor": "jadro/planovanie/model_planu.py",
+          "triedy": [
+            "Krok",
+            "Plan",
+            "VysledokValidacie"
+          ],
+          "funkcie": [
+            "validuj_plan"
+          ]
+        },
+        {
+          "subor": "jadro/pozornost/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "jadro/pozornost/pozornost.py",
+          "triedy": [
+            "PolozkaPozornosti",
+            "VysledokPozornosti",
+            "KonfiguraciaPozornosti",
+            "CielovaFunkcia",
+            "MechanizmusPozornosti"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "jadro/rozhodovanie/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "jadro/rozhodovanie/rozhodovac.py",
+          "triedy": [
+            "RozhodnutiePlanu",
+            "RozhodovaciMechanizmus"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "jadro/spatial/spatialni_uvahovanie.py",
+          "triedy": [
+            "PriestorovyObjekt",
+            "PriestorovyVzťah",
+            "PriestorovyRamek",
+            "PriestorovýModel",
+            "SpatialnyUvahovanie"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "jadro/spolocne/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "jadro/spolocne/chyby.py",
+          "triedy": [
+            "ChybaELA",
+            "ChybaValidacie",
+            "ChybaBezpecnosti",
+            "ChybaAutorizacie",
+            "ChybaPamate",
+            "ChybaVykonania",
+            "ChybaTimeoutu",
+            "ChybaNudzovehoZastavenia",
+            "VysledokOperacie"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "jadro/spolocne/config.py",
+          "triedy": [
+            "BezpecnostnaKonfiguracia",
+            "KonfiguraciaSystemu"
+          ],
+          "funkcie": [
+            "nacitaj_konfiguraciu"
+          ]
+        },
+        {
+          "subor": "jadro/spolocne/kontrakty.py",
+          "triedy": [
+            "TypModalu",
+            "StavPoziadavky",
+            "KontextPoziadavky",
+            "InternaReprezentacia",
+            "KandidatInterpretacie",
+            "NavrhAkcie",
+            "VysledokKroku",
+            "VysledokSystemu"
+          ],
+          "funkcie": [
+            "teraz_iso",
+            "novy_id"
+          ]
+        },
+        {
+          "subor": "jadro/spolocne/udalosti.py",
+          "triedy": [
+            "SystemovaUdalost",
+            "SberacUdalosti"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "jadro/temporal/temporal_uvahovanie.py",
+          "triedy": [
+            "TemporalnyVlak",
+            "TemporalnySpojenie",
+            "TemporalnyModel",
+            "TemporalnyVýsledok",
+            "TemporalnyReasoning"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "konfiguracia/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "konfiguracia/profily_pokusov/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "konfiguracia/schema/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "nastroje/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "nastroje/diagnostika/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "nastroje/diagnostika/evidence_engine.py",
+          "triedy": [],
+          "funkcie": [
+            "utc_now",
+            "sha256",
+            "run",
+            "check_syntax",
+            "main"
+          ]
+        },
+        {
+          "subor": "nastroje/diagnostika/evidencia_etap_18_100.py",
+          "triedy": [],
+          "funkcie": [
+            "nacitaj_json",
+            "diagnostika_brany",
+            "vykonaj",
+            "main"
+          ]
+        },
+        {
+          "subor": "nastroje/diagnostika/manifest_engine.py",
+          "triedy": [],
+          "funkcie": [
+            "utc_now",
+            "digest",
+            "topo_sort",
+            "inspect_module",
+            "main"
+          ]
+        },
+        {
+          "subor": "nastroje/diagnostika/orchestrator_integrity.py",
+          "triedy": [],
+          "funkcie": [
+            "now",
+            "relative",
+            "sha256",
+            "files_under",
+            "topo_sort",
+            "check_syntax",
+            "check_config",
+            "check_manifest",
+            "check_contracts",
+            "run_command",
+            "main"
+          ]
+        },
+        {
+          "subor": "nastroje/diagnostika/planovac_uloh.py",
+          "triedy": [],
+          "funkcie": [
+            "planuj"
+          ]
+        },
+        {
+          "subor": "nastroje/diagnostika/riadiaca_brana.py",
+          "triedy": [],
+          "funkcie": [
+            "nacitaj_json",
+            "vyhodnot",
+            "spusti"
+          ]
+        },
+        {
+          "subor": "nastroje/diagnostika/rozhodovaci_cyklus.py",
+          "triedy": [],
+          "funkcie": [
+            "vyhodnot"
+          ]
+        },
+        {
+          "subor": "nastroje/diagnostika/zaverecny_audit.py",
+          "triedy": [],
+          "funkcie": [
+            "read_json",
+            "check",
+            "run"
+          ]
+        },
+        {
+          "subor": "nastroje/generovanie_reportov/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "pamat/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "pamat/epizodicka/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "pamat/epizodicka/pamat.py",
+          "triedy": [
+            "EpizodickaPamat"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "pamat/povod_dat/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "pamat/pracovna/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "pamat/pracovna/pamat.py",
+          "triedy": [
+            "PracovnaPamat"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "pamat/proceduralna/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "pamat/proceduralna/pamat.py",
+          "triedy": [
+            "ProceduralnaPamat"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "pamat/rozhranie/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "pamat/rozhranie/modely.py",
+          "triedy": [
+            "TypPamate",
+            "ZaznamPamate",
+            "VysledokVyhladavania"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "pamat/rozhranie/rozhrania.py",
+          "triedy": [
+            "RozhraniePamate",
+            "RozhraniePracovnejPamate",
+            "RozhranieDlhdobejPamate"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "pamat/semanticka/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "pamat/semanticka/pamat.py",
+          "triedy": [
+            "SemantickaPamat"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "pamat/sprava/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "pamat/sprava/spravca.py",
+          "triedy": [
+            "SpravcaPamate"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "pamat/uchovavanie/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "pouzivatelske_rozhranie/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "pouzivatelske_rozhranie/chyby.py",
+          "triedy": [
+            "ChybaRozhrania",
+            "NeplatnyVstup",
+            "NeplatnaOdpoved",
+            "NesuladIdentifikatorov",
+            "NepodporovanaVerziaProtokolu",
+            "RelaciaUkoncena",
+            "KomunikaciaNedostupna"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "pouzivatelske_rozhranie/formatovanie_vystupu.py",
+          "triedy": [
+            "FormatovacVystupu"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "pouzivatelske_rozhranie/inspektor_stavu/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "pouzivatelske_rozhranie/klient_komunikacie.py",
+          "triedy": [
+            "KlientKomunikacie"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "pouzivatelske_rozhranie/konverzacia/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "pouzivatelske_rozhranie/konzola_robota/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "pouzivatelske_rozhranie/model_sprav.py",
+          "triedy": [
+            "TypVstupu",
+            "StavRozhrania",
+            "MediaMetadata",
+            "ZiadostPouzivatela",
+            "OdpovedEla"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "pouzivatelske_rozhranie/overenie_vstupov.py",
+          "triedy": [],
+          "funkcie": [
+            "over_text",
+            "over_identifikator",
+            "over_typ_vstupu",
+            "over_media_metadata"
+          ]
+        },
+        {
+          "subor": "pouzivatelske_rozhranie/prehlad_experimentov/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "pouzivatelske_rozhranie/riadiaca_sluzba.py",
+          "triedy": [
+            "RiadiacaSluzbaRozhrania"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "pouzivatelske_rozhranie/rozhranie.py",
+          "triedy": [
+            "RozhraniePouzivatela"
+          ],
+          "funkcie": [
+            "vytvor_rozhranie"
+          ]
+        },
+        {
+          "subor": "pouzivatelske_rozhranie/spracovanie_odpovedi.py",
+          "triedy": [
+            "SpracovatelOdpovedi"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "pouzivatelske_rozhranie/sprava_relacii.py",
+          "triedy": [
+            "SpravcaRelacie"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "pouzivatelske_rozhranie/tvorba_ziadosti.py",
+          "triedy": [
+            "TvorcaZiadosti"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "pouzivatelske_rozhranie/udalosti.py",
+          "triedy": [
+            "TypUdalosti",
+            "StavUdalosti",
+            "KomunikacnaUdalost",
+            "SledovacUdalosti"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "pozorovatelnost/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "pozorovatelnost/diagnostika/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "pozorovatelnost/diagnostika/diagnostika.py",
+          "triedy": [
+            "Diagnostika"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "pozorovatelnost/metryky/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "pozorovatelnost/metryky/metriky.py",
+          "triedy": [
+            "Metrika",
+            "ZberacMetrik"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "pozorovatelnost/zaznamnik_experimentov/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "pozorovatelnost/zaznamy/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "pozorovatelnost/zaznamy/logger.py",
+          "triedy": [
+            "LogZaznam",
+            "StrukturovanyLogger"
+          ],
+          "funkcie": [
+            "_redakcia"
+          ]
+        },
+        {
+          "subor": "prostredie/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "prostredie/model_sveta/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "prostredie/simulator/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "prostredie/virtualne_telo/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "reporty/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "reporty/chyby/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "reporty/vykon/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "reporty/vysledky_experimentov/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "reporty/zakladne/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "riadiaci_beh.py",
+          "triedy": [],
+          "funkcie": [
+            "log",
+            "project_files",
+            "read_text",
+            "execute_tests",
+            "inspect_python",
+            "inspect_configuration",
+            "inspect_manifest",
+            "inspect_planner",
+            "main"
+          ]
+        },
+        {
+          "subor": "rozhrania/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "rozhrania/protokol_klienta.py",
+          "triedy": [
+            "KodChybyKlienta",
+            "StavSpojenia",
+            "SpecifikaciaKlienta",
+            "SpravcaSpojenia"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "testy/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "testy/bezpecnost/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "testy/bezpecnost/test_bezpecnost_runtime.py",
+          "triedy": [
+            "TestBezpecnostRuntime"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "testy/integracne/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "testy/integracne/test_adaptery_a_observability.py",
+          "triedy": [
+            "TestPripravaIntegracie",
+            "TestObservabilityAUcenie"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "testy/integracne/test_e2e_system.py",
+          "triedy": [
+            "TestEndToEndSystem"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "testy/integracne/test_kontinuita_ucenie.py",
+          "triedy": [
+            "TestKontinuitaMedziRelaciami",
+            "TestUcenieZoSpatnejVazby"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "testy/integracne/test_pamat_perzistencia.py",
+          "triedy": [
+            "TestPamatPerzistencia"
+          ],
+          "funkcie": [
+            "_zaznam"
+          ]
+        },
+        {
+          "subor": "testy/integracne/test_tok_regresia.py",
+          "triedy": [],
+          "funkcie": [
+            "koren",
+            "test_bezpecnostne_nastavenia",
+            "test_pozitivny_tok_ma_vsetky_kroky",
+            "test_zapis_je_zamietnuty_aj_so_schvalenim",
+            "test_kontinuita_medzi_instanciami",
+            "test_pamat_testovacieho_rezimu_je_v_danom_koreni",
+            "test_api_validacia_a_most"
+          ]
+        },
+        {
+          "subor": "testy/jednotkove/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "testy/jednotkove/test_graf_zavislosti.py",
+          "triedy": [
+            "TestGrafZavislosti"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "testy/jednotkove/test_manifest_engine.py",
+          "triedy": [
+            "TestManifestEngine"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "testy/jednotkove/test_p0_adaptery.py",
+          "triedy": [
+            "TestTextovyAdapter",
+            "TestAudioAdapter",
+            "TestObrazovyAdapter",
+            "TestAdapterRozpoznávaniaReči",
+            "TestAdapterSyntezyReči",
+            "MockBackendSTT",
+            "MockBackendTTS"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "testy/jednotkove/test_p0_integracia.py",
+          "triedy": [
+            "TestIntegraciaP0"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "testy/jednotkove/test_p0_multimodal.py",
+          "triedy": [
+            "TestMultimodalneSpravy"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "testy/jednotkove/test_p0_protokol_klienta.py",
+          "triedy": [
+            "TestSpecifikaciaKlienta",
+            "TestSpravcaSpojenia",
+            "TestKodyChieb"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "testy/jednotkove/test_p0_tok_end_to_end.py",
+          "triedy": [
+            "TestEndToEndTextovyTok"
+          ],
+          "funkcie": [
+            "_odpoved_pre"
+          ]
+        },
+        {
+          "subor": "testy/jednotkove/test_p0_udalosti.py",
+          "triedy": [
+            "TestSledovacUdalosti"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "testy/jednotkove/test_planovac_uloh.py",
+          "triedy": [
+            "TestPlanovacUloh"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "testy/jednotkove/test_planovanie.py",
+          "triedy": [
+            "TestPlanovanie"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "testy/jednotkove/test_politika_akcii.py",
+          "triedy": [
+            "TestPolitikaAkcii"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "testy/jednotkove/test_pouzivatelske_rozhranie.py",
+          "triedy": [
+            "TestPouzivatelskeRozhranie"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "testy/jednotkove/test_riadiaca_brana.py",
+          "triedy": [
+            "TestRiadiacaBrana"
+          ],
+          "funkcie": [
+            "vzor"
+          ]
+        },
+        {
+          "subor": "testy/jednotkove/test_rozhodovaci_cyklus.py",
+          "triedy": [
+            "TestRozhodovaciCyklus"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "testy/jednotkove/test_spatialni_uvahovanie.py",
+          "triedy": [
+            "TestPriestorovyObjekt",
+            "TestPriestorovyVzťah",
+            "TestPriestorovyRamek",
+            "TestPriestorovýModel",
+            "TestSpatialnyUvahovanie",
+            "TestSpatialnyUvahovanieIntegration"
+          ],
+          "funkcie": [
+            "test_roundtrip_priestorovy_objekt",
+            "test_vzdialenosť_vypočítaná_triangle"
+          ]
+        },
+        {
+          "subor": "testy/jednotkove/test_temporalni_uvahovanie.py",
+          "triedy": [
+            "TestTemporalnyVlak",
+            "TestTemporalnySpojenie",
+            "TestTemporalnyModel",
+            "TestTemporalnyReasoning",
+            "TestTemporalnyVýsledok",
+            "TestTemporalnyReasoningIntegration"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "testy/jednotkove/test_udalosti_chyby_odberatelov.py",
+          "triedy": [],
+          "funkcie": [
+            "test_chyba_odberatela_sa_eviduje_a_neprerusi_zapis",
+            "test_bez_chyby_je_zoznam_prazdny"
+          ]
+        },
+        {
+          "subor": "testy/kontrakty/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "testy/kontrakty/test_kontrakty_pamat_api.py",
+          "triedy": [
+            "TestKontrakty"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "testy/reprodukovatelnost/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "testy/reprodukovatelnost/test_reprodukovatelnost.py",
+          "triedy": [
+            "TestReprodukovatelnost"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "testy/vkladanie_poruch/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "ucenie/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "ucenie/spatna_vazba/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "ucenie/spatna_vazba/zber.py",
+          "triedy": [
+            "SpatnaVazba",
+            "ZberSpatnejVazby"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "ucenie/sprava_poznatkov/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "ucenie/sprava_poznatkov/spravca.py",
+          "triedy": [
+            "NavrhZlepsenia",
+            "VysledokUcenia",
+            "SpravcaPoznatkov"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "ucenie/vyhodnotenie/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "ucenie/vyhodnotenie/vyhodnotenie.py",
+          "triedy": [
+            "VysledokEvaluacie",
+            "Vyhodnotovac"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "ulozisko/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "ulozisko/migracie/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "ulozisko/repozitare/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "ulozisko/repozitare/suborove.py",
+          "triedy": [
+            "ChybaUloziskaPamate",
+            "SuboroveUlozisko",
+            "DlhodobaPamatRepo"
+          ],
+          "funkcie": [
+            "_procesovy_zamok",
+            "_je_validne_data"
+          ]
+        },
+        {
+          "subor": "ulozisko/zalohy/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "vnimanie/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "vnimanie/audio/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "vnimanie/audio/adapter.py",
+          "triedy": [
+            "AudioAdapter"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "vnimanie/neistota/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "vnimanie/obraz/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "vnimanie/obraz/adapter.py",
+          "triedy": [
+            "ObrazovyAdapter"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "vnimanie/text/__init__.py",
+          "triedy": [],
+          "funkcie": []
+        },
+        {
+          "subor": "vnimanie/text/adapter.py",
+          "triedy": [
+            "TextovyAdapter"
+          ],
+          "funkcie": []
+        },
+        {
+          "subor": "vstupny_bod.py",
+          "triedy": [],
+          "funkcie": [
+            "vytvor_system",
+            "vytvor_api"
+          ]
+        }
+      ]
+    },
+    "konfiguracia": {
+      "stav": "OK",
+      "sekcie": [
+        "bezpecnost",
+        "projekt"
+      ],
+      "konfiguracia_nacitana": true
+    },
+    "manifest": {
+      "stav": "OK",
+      "pocet_riadkov": 109,
+      "prazdny": false
+    },
+    "kontrakt_planovania": {
+      "stav": "OK",
+      "triedy": [
+        "Krok",
+        "Plan",
+        "VysledokValidacie"
+      ],
+      "funkcie": [
+        "validuj_plan"
+      ],
+      "chybajuce": {
+        "triedy": [],
+        "funkcie": []
+      }
+    },
+    "jednotkove_testy": {
+      "stav": "OK",
+      "navratovy_kod": 0,
+      "vystup": "zacia_odpovede_s_media_bez_identifikatora) ... ok\ntest_deserializacia_odpovede_s_neplatnym_media (test_p0_multimodal.TestMultimodalneSpravy.test_deserializacia_odpovede_s_neplatnym_media) ... ok\ntest_formatovanie_vystupu_bez_media (test_p0_multimodal.TestMultimodalneSpravy.test_formatovanie_vystupu_bez_media) ... ok\ntest_formatovanie_vystupu_s_media (test_p0_multimodal.TestMultimodalneSpravy.test_formatovanie_vystupu_s_media) ... ok\ntest_nepodporovany_typ_prazdny (test_p0_multimodal.TestMultimodalneSpravy.test_nepodporovany_typ_prazdny) ... ok\ntest_nepodporovany_typ_vstupu (test_p0_multimodal.TestMultimodalneSpravy.test_nepodporovany_typ_vstupu) ... ok\ntest_povolene_audio_mime_zoznam (test_p0_multimodal.TestMultimodalneSpravy.test_povolene_audio_mime_zoznam) ... ok\ntest_povolene_obraz_mime_zoznam (test_p0_multimodal.TestMultimodalneSpravy.test_povolene_obraz_mime_zoznam) ... ok\ntest_rozhranie_audio_neplatny_mime (test_p0_multimodal.TestMultimodalneSpravy.test_rozhranie_audio_neplatny_mime) ... ok\ntest_rozhranie_audio_po_ukonceni (test_p0_multimodal.TestMultimodalneSpravy.test_rozhranie_audio_po_ukonceni) ... ok\ntest_rozhranie_obraz_neplatny_mime (test_p0_multimodal.TestMultimodalneSpravy.test_rozhranie_obraz_neplatny_mime) ... ok\ntest_rozhranie_prijmi_audio (test_p0_multimodal.TestMultimodalneSpravy.test_rozhranie_prijmi_audio) ... ok\ntest_rozhranie_prijmi_obraz (test_p0_multimodal.TestMultimodalneSpravy.test_rozhranie_prijmi_obraz) ... ok\ntest_serializacia_media_metadata (test_p0_multimodal.TestMultimodalneSpravy.test_serializacia_media_metadata) ... ok\ntest_serializacia_obrazovej_spravy (test_p0_multimodal.TestMultimodalneSpravy.test_serializacia_obrazovej_spravy) ... ok\ntest_serializacia_textovej_spravy (test_p0_multimodal.TestMultimodalneSpravy.test_serializacia_textovej_spravy) ... ok\ntest_serializacia_zvukovej_spravy (test_p0_multimodal.TestMultimodalneSpravy.test_serializacia_zvukovej_spravy) ... ok\ntest_typ_vstupu_audio (test_p0_multimodal.TestMultimodalneSpravy.test_typ_vstupu_audio) ... ok\ntest_typ_vstupu_image (test_p0_multimodal.TestMultimodalneSpravy.test_typ_vstupu_image) ... ok\ntest_typ_vstupu_text (test_p0_multimodal.TestMultimodalneSpravy.test_typ_vstupu_text) ... ok\ntest_validacia_audio_bez_identifikatora (test_p0_multimodal.TestMultimodalneSpravy.test_validacia_audio_bez_identifikatora) ... ok\ntest_validacia_audio_nepovoleny_mime (test_p0_multimodal.TestMultimodalneSpravy.test_validacia_audio_nepovoleny_mime) ... ok\ntest_validacia_audio_prilis_velke (test_p0_multimodal.TestMultimodalneSpravy.test_validacia_audio_prilis_velke) ... ok\ntest_validacia_media_bez_referencie (test_p0_multimodal.TestMultimodalneSpravy.test_validacia_media_bez_referencie) ... ok\ntest_validacia_obraz_nepovoleny_mime (test_p0_multimodal.TestMultimodalneSpravy.test_validacia_obraz_nepovoleny_mime) ... ok\ntest_validacia_obraz_prilis_velky (test_p0_multimodal.TestMultimodalneSpravy.test_validacia_obraz_prilis_velky) ... ok\ntest_validacia_text_s_media_odmietnuty (test_p0_multimodal.TestMultimodalneSpravy.test_validacia_text_s_media_odmietnuty) ... ok\ntest_validacia_zaporne_velkost (test_p0_multimodal.TestMultimodalneSpravy.test_validacia_zaporne_velkost) ... ok\ntest_vytvorenie_obrazovej_spravy (test_p0_multimodal.TestMultimodalneSpravy.test_vytvorenie_obrazovej_spravy) ... ok\ntest_vytvorenie_textovej_spravy (test_p0_multimodal.TestMultimodalneSpravy.test_vytvorenie_textovej_spravy) ... ok\ntest_vytvorenie_zvukovej_spravy (test_p0_multimodal.TestMultimodalneSpravy.test_vytvorenie_zvukovej_spravy) ... ok\ntest_zvukova_sprava_bez_popisu (test_p0_multimodal.TestMultimodalneSpravy.test_zvukova_sprava_bez_popisu) ... ok\ntest_dolezite_kody_existuju (test_p0_protokol_klienta.TestKodyChieb.test_dolezite_kody_existuju) ... ok\ntest_kody_chyb_su_textove (test_p0_protokol_klienta.TestKodyChieb.test_kody_chyb_su_textove) ... ok\ntest_kody_su_unikatne (test_p0_protokol_klienta.TestKodyChieb.test_kody_su_unikatne) ... ok\ntest_kompatibilna_verzia (test_p0_protokol_klienta.TestSpecifikaciaKlienta.test_kompatibilna_verzia) ... ok\ntest_podporovany_typ (test_p0_protokol_klienta.TestSpecifikaciaKlienta.test_podporovany_typ) ... ok\ntest_predvolene_hodnoty (test_p0_protokol_klienta.TestSpecifikaciaKlienta.test_predvolene_hodnoty) ... ok\ntest_chyba_spojenia (test_p0_protokol_klienta.TestSpravcaSpojenia.test_chyba_spojenia) ... ok\ntest_odpojenie (test_p0_protokol_klienta.TestSpravcaSpojenia.test_odpojenie) ... ok\ntest_odpojenie_z_chyby_spojenia (test_p0_protokol_klienta.TestSpravcaSpojenia.test_odpojenie_z_chyby_spojenia) ... ok\ntest_odpojenie_z_odpojeneho_stavu (test_p0_protokol_klienta.TestSpravcaSpojenia.test_odpojenie_z_odpojeneho_stavu) ... ok\ntest_over_kompatibilitu_klienta_neplatna_verzia (test_p0_protokol_klienta.TestSpravcaSpojenia.test_over_kompatibilitu_klienta_neplatna_verzia) ... ok\ntest_over_kompatibilitu_klienta_neplatny_typ (test_p0_protokol_klienta.TestSpravcaSpojenia.test_over_kompatibilitu_klienta_neplatny_typ) ... ok\ntest_over_kompatibilitu_klienta_platne (test_p0_protokol_klienta.TestSpravcaSpojenia.test_over_kompatibilitu_klienta_platne) ... ok\ntest_over_kompatibilitu_klienta_podmnozina_typov (test_p0_protokol_klienta.TestSpravcaSpojenia.test_over_kompatibilitu_klienta_podmnozina_typov) ... ok\ntest_pociatocny_stav (test_p0_protokol_klienta.TestSpravcaSpojenia.test_pociatocny_stav) ... ok\ntest_potvrd_odpojenie_bez_zaciatku (test_p0_protokol_klienta.TestSpravcaSpojenia.test_potvrd_odpojenie_bez_zaciatku) ... ok\ntest_potvrd_pripojenie_bez_zaciatku (test_p0_protokol_klienta.TestSpravcaSpojenia.test_potvrd_pripojenie_bez_zaciatku) ... ok\ntest_pripojenie (test_p0_protokol_klienta.TestSpravcaSpojenia.test_pripojenie) ... ok\ntest_pripojenie_z_pripojeneho_stavu (test_p0_protokol_klienta.TestSpravcaSpojenia.test_pripojenie_z_pripojeneho_stavu) ... ok\ntest_dva_cykly_v_jednej_relacii (test_p0_tok_end_to_end.TestEndToEndTextovyTok.test_dva_cykly_v_jednej_relacii)\nRelácia zvládne opakované cykly žiadosť–odpoveď za sebou. ... ok\ntest_neplatny_vstup_nevytvori_ziadost (test_p0_tok_end_to_end.TestEndToEndTextovyTok.test_neplatny_vstup_nevytvori_ziadost)\nPrázdny vstup zlyhá už pri prijatí a relácia ostane pripravená. ... ok\ntest_nesulad_identifikatora_nezmeni_stav_relacie (test_p0_tok_end_to_end.TestEndToEndTextovyTok.test_nesulad_identifikatora_nezmeni_stav_relacie)\nOdpoveď patriaca inej žiadosti zlyhá a relácia čaká ďalej. ... ok\ntest_prenos_dostane_kompletny_payload_ziadosti (test_p0_tok_end_to_end.TestEndToEndTextovyTok.test_prenos_dostane_kompletny_payload_ziadosti)\nPrenosová funkcia dostane slovník so všetkými poľami protokolu. ... ok\ntest_prenos_vrati_json_retazec (test_p0_tok_end_to_end.TestEndToEndTextovyTok.test_prenos_vrati_json_retazec)\nTok funguje aj keď prenos vráti JSON reťazec namiesto slovníka. ... ok\ntest_stav_relacie_odraza_tok (test_p0_tok_end_to_end.TestEndToEndTextovyTok.test_stav_relacie_odraza_tok)\nziskaj_stav vracia konzistentné údaje počas celého toku. ... ok\ntest_ako_slovnik (test_p0_udalosti.TestSledovacUdalosti.test_ako_slovnik) ... ok\ntest_cely_tok_multimodalnej_komunikacie (test_p0_udalosti.TestSledovacUdalosti.test_cely_tok_multimodalnej_komunikacie)\nSimuluje kompletný multimodálny tok s chybou. ... ok\ntest_ma_neuspesnu_udalost (test_p0_udalosti.TestSledovacUdalosti.test_ma_neuspesnu_udalost) ... ok\ntest_pociatocny_stav (test_p0_udalosti.TestSledovacUdalosti.test_pociatocny_stav) ... ok\ntest_udalosti_typu (test_p0_udalosti.TestSledovacUdalosti.test_udalosti_typu) ... ok\ntest_vymaz (test_p0_udalosti.TestSledovacUdalosti.test_vymaz) ... ok\ntest_zaznamenaj_neuspech (test_p0_udalosti.TestSledovacUdalosti.test_zaznamenaj_neuspech) ... ok\ntest_zaznamenaj_preskocenie (test_p0_udalosti.TestSledovacUdalosti.test_zaznamenaj_preskocenie) ... ok\ntest_zaznamenaj_s_detailom (test_p0_udalosti.TestSledovacUdalosti.test_zaznamenaj_s_detailom) ... ok\ntest_zaznamenaj_uspech (test_p0_udalosti.TestSledovacUdalosti.test_zaznamenaj_uspech) ... ok\ntest_zaznamenaj_zaciatok (test_p0_udalosti.TestSledovacUdalosti.test_zaznamenaj_zaciatok) ... ok\ntest_plan_je_len_diagnosticky (test_planovac_uloh.TestPlanovacUloh.test_plan_je_len_diagnosticky) ... ok\ntest_cyklus_zavislosti (test_planovanie.TestPlanovanie.test_cyklus_zavislosti) ... ok\ntest_duplicitne_identifikatory (test_planovanie.TestPlanovanie.test_duplicitne_identifikatory) ... ok\ntest_krok_nemoze_zavisiet_od_seba (test_planovanie.TestPlanovanie.test_krok_nemoze_zavisiet_od_seba) ... ok\ntest_neexistujuca_zavislost (test_planovanie.TestPlanovanie.test_neexistujuca_zavislost) ... ok\ntest_neplatny_vstup (test_planovanie.TestPlanovanie.test_neplatny_vstup) ... ok\ntest_plan_bez_krokov (test_planovanie.TestPlanovanie.test_plan_bez_krokov) ... ok\ntest_platny_plan (test_planovanie.TestPlanovanie.test_platny_plan) ... ok\ntest_prazdny_ciel (test_planovanie.TestPlanovanie.test_prazdny_ciel) ... ok\ntest_citanie_je_povolene (test_politika_akcii.TestPolitikaAkcii.test_citanie_je_povolene) ... ok\ntest_externy_model_predvolene_vypnuty (test_politika_akcii.TestPolitikaAkcii.test_externy_model_predvolene_vypnuty) ... ok\ntest_hardver_predvolene_vypnuty (test_politika_akcii.TestPolitikaAkcii.test_hardver_predvolene_vypnuty) ... ok\ntest_neznama_akcia_sa_odmietne (test_politika_akcii.TestPolitikaAkcii.test_neznama_akcia_sa_odmietne) ... ok\ntest_rezim_citania_ma_prednost (test_politika_akcii.TestPolitikaAkcii.test_rezim_citania_ma_prednost) ... ok\ntest_schvaleny_zapis_moze_prejst (test_politika_akcii.TestPolitikaAkcii.test_schvaleny_zapis_moze_prejst) ... ok\ntest_zapis_vyzaduje_schvalenie (test_politika_akcii.TestPolitikaAkcii.test_zapis_vyzaduje_schvalenie) ... ok\ntest_neuspesna_odpoved (test_pouzivatelske_rozhranie.TestPouzivatelskeRozhranie.test_neuspesna_odpoved) ... ok\ntest_odmietnutie_cudzej_odpovede (test_pouzivatelske_rozhranie.TestPouzivatelskeRozhranie.test_odmietnutie_cudzej_odpovede) ... ok\ntest_odmietnutie_neplatneho_json (test_pouzivatelske_rozhranie.TestPouzivatelskeRozhranie.test_odmietnutie_neplatneho_json) ... ok\ntest_odmietnutie_neplatneho_typu (test_pouzivatelske_rozhranie.TestPouzivatelskeRozhranie.test_odmietnutie_neplatneho_typu) ... ok\ntest_odmietnutie_nepodporovanej_verzie (test_pouzivatelske_rozhranie.TestPouzivatelskeRozhranie.test_odmietnutie_nepodporovanej_verzie) ... ok\ntest_odmietnutie_odpovede_bez_ziadosti (test_pouzivatelske_rozhranie.TestPouzivatelskeRozhranie.test_odmietnutie_odpovede_bez_ziadosti) ... ok\ntest_odmietnutie_prazdneho_vstupu (test_pouzivatelske_rozhranie.TestPouzivatelskeRozhranie.test_odmietnutie_prazdneho_vstupu) ... ok\ntest_odmietnutie_prilis_dlheho_vstupu (test_pouzivatelske_rozhranie.TestPouzivatelskeRozhranie.test_odmietnutie_prilis_dlheho_vstupu) ... ok\ntest_po_ukonceni_nie_je_mozne_prijimat_vstup (test_pouzivatelske_rozhranie.TestPouzivatelskeRozhranie.test_po_ukonceni_nie_je_mozne_prijimat_vstup) ... ok\ntest_prijatie_textu (test_pouzivatelske_rozhranie.TestPouzivatelskeRozhranie.test_prijatie_textu) ... ok\ntest_spracovanie_spravnej_odpovede (test_pouzivatelske_rozhranie.TestPouzivatelskeRozhranie.test_spracovanie_spravnej_odpovede) ... ok\ntest_ukoncenie_relacie (test_pouzivatelske_rozhranie.TestPouzivatelskeRozhranie.test_ukoncenie_relacie) ... ok\ntest_vytvorenie_relacie (test_pouzivatelske_rozhranie.TestPouzivatelskeRozhranie.test_vytvorenie_relacie) ... ok\ntest_neovereny_modul_nedostane_pass (test_riadiaca_brana.TestRiadiacaBrana.test_neovereny_modul_nedostane_pass) ... ok\ntest_nezhoda_ready_zablokuje_branu (test_riadiaca_brana.TestRiadiacaBrana.test_nezhoda_ready_zablokuje_branu) ... ok\ntest_povolene_akcie_zablokuju_branu (test_riadiaca_brana.TestRiadiacaBrana.test_povolene_akcie_zablokuju_branu) ... ok\ntest_vsetky_kontroly_prejdu (test_riadiaca_brana.TestRiadiacaBrana.test_vsetky_kontroly_prejdu) ... ok\ntest_akcie_zostavaju_vypnute (test_rozhodovaci_cyklus.TestRozhodovaciCyklus.test_akcie_zostavaju_vypnute) ... ok\n\n----------------------------------------------------------------------\nRan 149 tests in 0.107s\n\nOK\n"
+    }
+  },
+  "implementacne_obmedzenia": [
+    "Automaticke generovanie nepopisanych modulov nie je povolene",
+    "Automaticke opravy zdrojoveho kodu nie su povolene",
+    "Externe modely a volania nie su pouzite",
+    "Planovane akcie sa nevykonavaju",
+    "Zalohy a duplikaty sa nevytvaraju"
+  ],
+  "cas_zaciatku_unix": 1794739036.8839502,
+  "cas_konca_unix": 1794739038.9268675,
+  "trvanie_sekundy": 2.043
+}

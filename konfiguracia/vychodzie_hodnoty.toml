@@ -1,0 +1,9 @@
+[projekt]
+nazov = "ELA-AV0.1"
+verzia = "0.1"
+stav = "počiatočná štruktúra"
+
+[bezpecnost]
+externe_modely = false
+hardverove_akcie = false
+vyzadovat_schvalenie_akcie = true
