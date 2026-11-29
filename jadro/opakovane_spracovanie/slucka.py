@@ -33,13 +33,22 @@ class OpakovaneSpracovanie:
         self.min_zlepsenie = float(min_zlepsenie)
         self.udalosti = udalosti or SberacUdalosti()
 
-    def spusti(self, pociatocny_stav: Any, pociatocna_neistota: float, krok: KrokFunkcia) -> VysledokOpakovania:
+    def spusti(
+        self,
+        pociatocny_stav: Any,
+        pociatocna_neistota: float,
+        krok: KrokFunkcia,
+        cielova_neistota: float | None = None,
+        max_iteracii: int | None = None,
+    ) -> VysledokOpakovania:
         stav = pociatocny_stav
         neistota = float(pociatocna_neistota)
+        ciel = self.cielova_neistota if cielova_neistota is None else float(cielova_neistota)
+        limit = self.max_iteracii if max_iteracii is None else max(1, int(max_iteracii))
         historia = [neistota]
-        if neistota <= self.cielova_neistota:
+        if neistota <= ciel:
             return self._koniec(stav, neistota, 0, "cielova_neistota", historia)
-        for i in range(1, self.max_iteracii + 1):
+        for i in range(1, limit + 1):
             novy_stav, nova = krok(stav, i)
             nova = float(nova)
             if not 0.0 <= nova <= 1.0:
@@ -49,9 +58,9 @@ class OpakovaneSpracovanie:
                 # Zhoršený alebo nezlepšený stav sa neprijíma.
                 return self._koniec(stav, neistota, i, "bez_zlepsenia", historia)
             stav, neistota = novy_stav, nova
-            if neistota <= self.cielova_neistota:
+            if neistota <= ciel:
                 return self._koniec(stav, neistota, i, "cielova_neistota", historia)
-        return self._koniec(stav, neistota, self.max_iteracii, "max_iteracii", historia)
+        return self._koniec(stav, neistota, limit, "max_iteracii", historia)
 
     def _koniec(self, stav: Any, neistota: float, iteracie: int, dovod: str, historia: list[float]) -> VysledokOpakovania:
         self.udalosti.zapis(

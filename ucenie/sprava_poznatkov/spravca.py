@@ -1,6 +1,7 @@
 """Správa poznatkov – navrhy zlepšení a učenie zo spätnej väzby bez zmeny bezpečnostných pravidiel."""
 from __future__ import annotations
 
+import threading
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -17,6 +18,9 @@ class NavrhZlepsenia:
     povod: str = "evaluacia"
     cas: str = field(default_factory=teraz_iso)
     metadata: dict[str, Any] = field(default_factory=dict)
+    perzistovane: bool = False
+    ulozny_rezim: str = "procesny"  # procesny | dlhodoba_pamat
+    poznatok_id: str | None = None
 
 
 @dataclass
@@ -38,6 +42,7 @@ class SpravcaPoznatkov:
     def __init__(self, pamat: SpravcaPamate) -> None:
         self.pamat = pamat
         self._navrhy: list[NavrhZlepsenia] = []
+        self._lock = threading.RLock()
 
     def _je_zakazana_oblast(self, oblast: str, obsah: str = "", metadata: dict[str, Any] | None = None) -> bool:
         text = f"{oblast} {obsah} {' '.join((metadata or {}).keys())} {' '.join(str(v) for v in (metadata or {}).values())}".lower()
@@ -47,23 +52,44 @@ class SpravcaPoznatkov:
         meta = dict(metadata or {})
         meta["oblast"] = oblast
         meta.setdefault("stav_poznatku", "navrh")
-        stav = "navrh"
         if self._je_zakazana_oblast(oblast, popis, meta):
             meta["upozornenie"] = "Zmena zakázanej oblasti vyžaduje explicitné schválenie mimo učenia."
             meta["bezpecnostne_zamietnute"] = True
-        n = NavrhZlepsenia(novy_id("navrh"), popis, stav, metadata=meta)
-        self._navrhy.append(n)
-        # Uloženie procedurálneho poznatku s pôvodom
-        self.pamat.uloz_dlhodobo(
-            typ="proceduralna",
-            obsah=f"Návrh zlepšenia: {popis}",
-            metadata={"navrh_id": n.identifikator, "stav": n.stav, "oblast": oblast, **meta},
-            povod="spravca_poznatkov",
-            doveryhodnost=0.6,
+
+        navrh_id = novy_id("navrh")
+        ulozeny: ZaznamPamate | None = None
+        if getattr(self.pamat, "dlhodoba_povolena", True):
+            ulozeny = self.pamat.uloz_dlhodobo(
+                typ="proceduralna",
+                obsah=f"Návrh zlepšenia: {popis}",
+                metadata={"navrh_id": navrh_id, "stav": "navrh", "oblast": oblast, **meta},
+                povod="spravca_poznatkov",
+                doveryhodnost=0.6,
+            )
+
+        perzistovane = ulozeny is not None
+        ulozny_rezim = "dlhodoba_pamat" if perzistovane else "procesny"
+        meta["perzistovane"] = perzistovane
+        meta["ulozny_rezim"] = ulozny_rezim
+        if perzistovane:
+            meta["poznatok_id"] = ulozeny.identifikator
+        else:
+            meta["perzistencia_dovod"] = "dlhodoba_pamat_vypnuta" if not getattr(self.pamat, "dlhodoba_povolena", True) else "ulozenie_neuspesne"
+
+        n = NavrhZlepsenia(
+            navrh_id,
+            popis,
+            "navrh",
+            metadata=meta,
+            perzistovane=perzistovane,
+            ulozny_rezim=ulozny_rezim,
+            poznatok_id=ulozeny.identifikator if perzistovane else None,
         )
+        with self._lock:
+            self._navrhy.append(n)
         return n
 
-    def uloz_poznatok(self, obsah: str, typ: str = TypPamate.SEMANTICKA.value, povod: str = "ucenie", metadata: dict[str, Any] | None = None, doveryhodnost: float = 0.6, stav_poznatku: str = "hypoteza") -> ZaznamPamate:
+    def uloz_poznatok(self, obsah: str, typ: str = TypPamate.SEMANTICKA.value, povod: str = "ucenie", metadata: dict[str, Any] | None = None, doveryhodnost: float = 0.6, stav_poznatku: str = "hypoteza") -> ZaznamPamate | None:
         meta = dict(metadata or {})
         meta.setdefault("stav_poznatku", stav_poznatku)
         meta.setdefault("historia_zmien", [])
@@ -104,6 +130,15 @@ class SpravcaPoznatkov:
         if self._je_zakazana_oblast(meta.get("oblast", ""), komentar, meta):
             return VysledokUcenia(False, "Spätná väzba nesmie meniť bezpečnostnú politiku ani chránené oblasti.", zamietnute=True)
 
+        if not getattr(self.pamat, "dlhodoba_povolena", True):
+            return VysledokUcenia(
+                False,
+                "Dlhodobá pamäť je vypnutá; spätná väzba nebola perzistovaná.",
+                poznatok_id=ciel_id,
+                zamietnute=True,
+                metadata={"dlhodoba_pamat_povolena": False, "perzistovane": False},
+            )
+
         h = (hodnotenie or "").strip().lower()
         ciel = self._najdi_relevantny_poznatok(ciel_id=ciel_id, kontext=kontext)
         fb_id = novy_id("fb")
@@ -128,6 +163,8 @@ class SpravcaPoznatkov:
                 "zdroj_kontext": kontext[:300],
             }
             novy = self.pamat.uloz_dlhodobo(TypPamate.SEMANTICKA.value, obsah, novy_meta, "spatna_vazba", 0.65 if h in ("pozitivne", "positive", "kladne") else 0.45)
+            if novy is None:
+                return VysledokUcenia(False, "Dlhodobá pamäť je vypnutá; poznatok nebol vytvorený.", spatna_vazba_id=fb_id, zamietnute=True, metadata={"dlhodoba_pamat_povolena": False, "perzistovane": False})
             return VysledokUcenia(True, "Vytvorený poznatok zo spätnej väzby.", poznatok_id=novy.identifikator, spatna_vazba_id=fb_id, metadata={"vytvoreny": True})
 
         # Aktualizácia existujúceho poznatku bez straty histórie
@@ -179,16 +216,19 @@ class SpravcaPoznatkov:
         m["posledna_spatna_vazba"] = zaznam_fb
         m["posledny_dovod"] = dovod or komentar
 
-        self.pamat.dlhodoba.aktualizuj(aktualny.identifikator, metadata=m, doveryhodnost=nova_dov)
+        aktualizovany = self.pamat.dlhodoba.aktualizuj(aktualny.identifikator, metadata=m, doveryhodnost=nova_dov)
+        if aktualizovany is None:
+            return VysledokUcenia(False, "Spätná väzba nebola perzistovaná.", poznatok_id=aktualny.identifikator, spatna_vazba_id=fb_id, zamietnute=True, metadata={"perzistovane": False})
         return VysledokUcenia(
             True,
             "Spätná väzba spracovaná a poznatok aktualizovaný bez straty histórie.",
             poznatok_id=aktualny.identifikator,
             spatna_vazba_id=fb_id,
             konflikt=konflikt,
-            metadata={"stary_stav": stary_stav, "novy_stav": novy_stav, "doveryhodnost": nova_dov},
+            metadata={"stary_stav": stary_stav, "novy_stav": novy_stav, "doveryhodnost": nova_dov, "perzistovane": True},
         )
 
     @property
     def navrhy(self) -> list[NavrhZlepsenia]:
-        return list(self._navrhy)
+        with self._lock:
+            return list(self._navrhy)

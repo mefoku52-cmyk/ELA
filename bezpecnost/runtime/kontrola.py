@@ -1,6 +1,7 @@
 """Bezpečnostný runtime – centrálna kontrola všetkých akcií."""
 from __future__ import annotations
 
+import threading
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -30,6 +31,7 @@ class BezpecnostnyRuntime:
         # Predvolený režim: len čítanie/simulácia
         self.rezim_len_na_citanie = True
         self._audit: list[dict[str, Any]] = []
+        self._lock = threading.RLock()
 
     def skontroluj_akciu(self, typ_akcie: str, parametre: dict[str, Any] | None = None, schvalene: bool = False) -> VysledokKontroly:
         parametre = dict(parametre or {})
@@ -69,7 +71,7 @@ class BezpecnostnyRuntime:
     def _zaznamenaj(self, typ_akcie: str, parametre: dict[str, Any], vys: VysledokKontroly) -> None:
         # Neukladať citlivé údaje
         bezpecne = {k: ("***" if any(s in k.lower() for s in ["heslo", "token", "kluc", "secret", "password", "api"]) else v) for k, v in parametre.items()}
-        self._audit.append({
+        zaznam = {
             "id": vys.audit_id,
             "cas": teraz_iso(),
             "typ_akcie": typ_akcie,
@@ -77,8 +79,11 @@ class BezpecnostnyRuntime:
             "povolene": vys.povolene,
             "dovod": vys.dovod,
             "schvalene": vys.schvalene,
-        })
+        }
+        with self._lock:
+            self._audit.append(zaznam)
 
     @property
     def audit(self) -> list[dict[str, Any]]:
-        return list(self._audit)
+        with self._lock:
+            return list(self._audit)

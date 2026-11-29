@@ -15,15 +15,12 @@ Kľúčové charakteristiky:
 
 from __future__ import annotations
 
+import threading
 from collections import deque
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from jadro.spolocne.udalosti import SberacUdalosti
-from jadro.hypoteza.hypotety import HypotetickyVysledok, HypotetickyModul
-from jadro.kauzalne.kauzalne import KauzálnyModel, KauzálnyUzol, KauzálnaHran, KauzálnyModul
-from jadro.pozornost.pozornost import CielovaFunkcia
-
 from jadro.hypoteza.hypotety import HypotetickyVysledok, HypotetickyModul
 from jadro.kauzalne.kauzalne import KauzálnyModel, KauzálnyUzol, KauzálnaHran, KauzálnyModul
 from jadro.pozornost.pozornost import CielovaFunkcia
@@ -85,14 +82,17 @@ class MentalnaSimulacia:
         self.hypoteticky_modul: Optional[HypotetickyModul] = None
         self._história_simulácií: deque = deque(maxlen=self.konfiguracia.max_scenarov)
         self._aktuálny_scénar: Optional[SimulacnyScenario] = None
+        self._lock = threading.RLock()
 
     def nastav_kauzálny_model(self, model: KauzálnyModel) -> None:
         "Nastavenie kauzálneho modelu pre simuláciu."
-        self.kauzálny_model = model
+        with self._lock:
+            self.kauzálny_model = model
 
     def nastav_hypoteticky_modul(self, modul: HypotetickyModul) -> None:
         "Nastavenie hypotetického modulu pre generovanie candidate."
-        self.hypoteticky_modul = modul
+        with self._lock:
+            self.hypoteticky_modul = modul
 
     def spust_simuláciu(
         self, scenar_identifikator: str, vstupné_parametre: dict[str, Any],
@@ -172,8 +172,9 @@ class MentalnaSimulacia:
         )
 
         # Uloženie do histórie
-        self._história_simulácií.append(výsledek)
-        self._aktuálny_scénar = scenar
+        with self._lock:
+            self._história_simulácií.append(výsledek)
+            self._aktuálny_scénar = scenar
 
         return výsledek
 
@@ -199,9 +200,11 @@ class MentalnaSimulacia:
 
     def get_história(self) -> list[SimulacnyVysledok]:
         "Vrátenie histórie posledných simulácií."
-        return list(self._história_simulácií)
+        with self._lock:
+            return list(self._história_simulácií)
 
     def reset(self) -> None:
         "Resetuje stav simulácie."
-        self._história_simulácií.clear()
-        self._aktuálny_scénar = None
+        with self._lock:
+            self._história_simulácií.clear()
+            self._aktuálny_scénar = None

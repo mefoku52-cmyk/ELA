@@ -1,0 +1,28 @@
+{
+  "typ": "realny_test_report",
+  "vygenerovane": "2026-11-29T15:10:20.682727+00:00",
+  "pracovny_adresar": "/data/data/com.termux/files/home/ELA-AV0.1",
+  "prikaz": [
+    "/data/data/com.termux/files/usr/bin/python",
+    "-m",
+    "pytest",
+    "-q"
+  ],
+  "navratovy_kod": 0,
+  "suhrn": {
+    "suhrn_riadok": "263 passed (odvodene z collected=263, exit_code=0)",
+    "collected": 263,
+    "passed": 263,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "xfailed": 0,
+    "xpassed": 0,
+    "warnings": 0,
+    "cas_s": null,
+    "summary_najdeny": false,
+    "odvodene": true,
+    "nekompletne": false
+  },
+  "poznamka": "Report obsahuje iba výsledky z tohto behu. Exit kód pytestu je autoritatívny; ak je výstup neúplný/neparsovateľný, suhrn je označený ako nekompletný."
+}

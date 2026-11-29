@@ -11,7 +11,7 @@ class SemantickaPamat:
     def __init__(self, spravca: SpravcaPamate) -> None:
         self.spravca = spravca
 
-    def uloz(self, obsah: str, metadata: dict[str, Any] | None = None, povod: str = "semanticka", doveryhodnost: float = 0.7, korelacny_id: str | None = None) -> ZaznamPamate:
+    def uloz(self, obsah: str, metadata: dict[str, Any] | None = None, povod: str = "semanticka", doveryhodnost: float = 0.7, korelacny_id: str | None = None) -> ZaznamPamate | None:
         return self.spravca.uloz_dlhodobo(TypPamate.SEMANTICKA.value, obsah, dict(metadata or {}), povod, doveryhodnost, korelacny_id)
 
     def vyhladaj(self, dotaz: str, limit: int = 10):
