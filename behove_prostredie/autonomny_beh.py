@@ -352,20 +352,41 @@ class AutonomnyBeh:
         if self.checkpoint_cesta is None:
             return
         with self._lock:
-            data = self.stav.ako_slovnik()
-            data["posledny_checkpoint"] = teraz_iso()
-            # dedup set stability
-            data["dokoncene_ulohy_ids"] = sorted(set(data.get("dokoncene_ulohy_ids") or []))
-            self.stav.dokoncene_ulohy_ids = list(data["dokoncene_ulohy_ids"])
+            local = self.stav.ako_slovnik()
+            local["posledny_checkpoint"] = teraz_iso()
+            local["dokoncene_ulohy_ids"] = sorted(set(local.get("dokoncene_ulohy_ids") or []))
+            self.stav.dokoncene_ulohy_ids = list(local["dokoncene_ulohy_ids"])
         lock = self._checkpoint_lock
+
+        def _merge_and_write() -> dict[str, Any]:
+            existujuci, _ = _bezpecne_nacitaj_json(self.checkpoint_cesta)
+            data = dict(local)
+            if isinstance(existujuci, dict):
+                exist_ids = set(existujuci.get("dokoncene_ulohy_ids") or [])
+                local_ids = set(local.get("dokoncene_ulohy_ids") or [])
+                data["dokoncene_ulohy_ids"] = sorted(exist_ids | local_ids)
+                try:
+                    data["iteracia"] = max(int(existujuci.get("iteracia") or 0), int(local.get("iteracia") or 0))
+                except Exception:
+                    data["iteracia"] = int(local.get("iteracia") or 0)
+                # posledny_vysledok/posledna_uloha_id: preferuj novší lokálny stav tejto inštancie
+                if not data.get("posledna_uloha_id") and existujuci.get("posledna_uloha_id"):
+                    data["posledna_uloha_id"] = existujuci.get("posledna_uloha_id")
+                if data.get("posledny_vysledok") is None and existujuci.get("posledny_vysledok") is not None:
+                    data["posledny_vysledok"] = existujuci.get("posledny_vysledok")
+            _atomicky_zapis_json(self.checkpoint_cesta, data)
+            return data
+
         if lock is not None:
             with lock:
-                _atomicky_zapis_json(self.checkpoint_cesta, data)
+                data = _merge_and_write()
         else:
-            _atomicky_zapis_json(self.checkpoint_cesta, data)
+            data = _merge_and_write()
         with self._lock:
             self.stav.posledny_checkpoint = data["posledny_checkpoint"]
             self.stav.checkpoint_chyba = None
+            self.stav.dokoncene_ulohy_ids = list(data.get("dokoncene_ulohy_ids") or self.stav.dokoncene_ulohy_ids)
+            self.stav.iteracia = int(data.get("iteracia") or self.stav.iteracia)
 
     def nacitaj_checkpoint(self) -> StavAutonomnehoBehu | None:
         if self.checkpoint_cesta is None:
