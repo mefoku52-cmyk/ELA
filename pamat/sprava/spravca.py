@@ -8,17 +8,41 @@ from jadro.spolocne.kontrakty import novy_id, teraz_iso
 from jadro.spolocne.udalosti import SberacUdalosti
 from pamat.pracovna.pamat import PracovnaPamat
 from pamat.rozhranie.modely import ZaznamPamate, TypPamate
-from ulozisko.repozitare.suborove import DlhodobaPamatRepo
+from ulozisko.repozitare.suborove import DlhodobaPamatRepo, VyhladajVysledok
+
+
+class VypnutaDlhodobaPamat:
+    """Null object: pri vypnutej pamäti sa súbor ani nenačíta."""
+
+    def vyhladaj(self, dotaz: str, limit: int = 5, typ: str | None = None) -> VyhladajVysledok:
+        return VyhladajVysledok([])
+
+    def nacitaj(self, identifikator: str):
+        return None
+
+    def uloz(self, zaznam: Any):
+        raise PermissionError("dlhodoba_pamat_vypnuta")
+
+    def zapis(self, udalost: Any):
+        raise PermissionError("dlhodoba_pamat_vypnuta")
+
+    def aktualizuj(self, identifikator: str, **zmeny: Any):
+        return None
+
+    def deaktivuj(self, identifikator: str, dovod: str = "") -> bool:
+        return False
 
 
 class SpravcaPamate:
-    def __init__(self, koren: Path, udalosti: SberacUdalosti | None = None, testovaci_rezim: bool = False) -> None:
+    def __init__(self, koren: Path, udalosti: SberacUdalosti | None = None, testovaci_rezim: bool = False, dlhodoba_pamat_povolena: bool | None = None) -> None:
         self.udalosti = udalosti or SberacUdalosti()
         self.pracovna = PracovnaPamat(kapacita=50)
         # Testovacie dáta izolované
         sub = "dlhodoba_pamat_test.json" if testovaci_rezim else "dlhodoba_pamat.json"
         self._cesta_dlhodoba = koren / "ulozisko" / "data" / sub
-        self.dlhodoba = DlhodobaPamatRepo(self._cesta_dlhodoba)
+        # In tests use isolated persistence by default; production must opt in.
+        self.dlhodoba_povolena = testovaci_rezim if dlhodoba_pamat_povolena is None else bool(dlhodoba_pamat_povolena)
+        self.dlhodoba = DlhodobaPamatRepo(self._cesta_dlhodoba) if self.dlhodoba_povolena else VypnutaDlhodobaPamat()
 
     def zaznamenaj_pracovne(self, obsah: str, metadata: dict[str, Any] | None = None, korelacny_id: str | None = None) -> ZaznamPamate:
         z = ZaznamPamate(
@@ -35,6 +59,8 @@ class SpravcaPamate:
         return z
 
     def uloz_dlhodobo(self, typ: str, obsah: str, metadata: dict[str, Any] | None = None, povod: str = "system", doveryhodnost: float = 0.7, korelacny_id: str | None = None) -> ZaznamPamate:
+        if not self.dlhodoba_povolena:
+            raise PermissionError("dlhodoba_pamat_vypnuta")
         z = ZaznamPamate(
             identifikator=novy_id("lm"),
             typ=typ,
@@ -44,9 +70,9 @@ class SpravcaPamate:
             doveryhodnost=doveryhodnost,
             korelacny_identifikator=korelacny_id,
         )
-        self.dlhodoba.uloz(z)
-        self.udalosti.zapis("pamat.dlhodoba.uloz", "spravca_pamate", zaznam_id=z.identifikator, typ_pamate=typ)
-        return z
+        ulozeny = self.dlhodoba.uloz(z)
+        self.udalosti.zapis("pamat.dlhodoba.uloz", "spravca_pamate", zaznam_id=ulozeny.identifikator, typ_pamate=typ)
+        return ulozeny
 
     def _tokeny(self, text: str) -> list[str]:
         raw = "".join(ch.lower() if ch.isalnum() else " " for ch in (text or ""))

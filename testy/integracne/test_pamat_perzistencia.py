@@ -182,7 +182,7 @@ class TestPamatPerzistencia(unittest.TestCase):
     def test_izolacia_testovacieho_uloziska(self):
         with tempfile.TemporaryDirectory() as td:
             koren = Path(td)
-            prod = SpravcaPamate(koren, testovaci_rezim=False)
+            prod = SpravcaPamate(koren, testovaci_rezim=False, dlhodoba_pamat_povolena=True)
             test = SpravcaPamate(koren, testovaci_rezim=True)
             prod.uloz_dlhodobo(TypPamate.SEMANTICKA.value, "prod-data", {}, "t", 0.8)
             test.uloz_dlhodobo(TypPamate.SEMANTICKA.value, "test-data", {}, "t", 0.8)

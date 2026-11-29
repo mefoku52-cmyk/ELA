@@ -50,7 +50,12 @@ class SystemELA:
         self.kognicia = KognitivneJadro(self.udalosti)
         self.kauzalny_modul = KauzálnyModul(udalosti=self.udalosti)
         self.metakognicia = MetakognitivnaVrstva(self.udalosti)
-        self.pamat = SpravcaPamate(self.koren, self.udalosti, testovaci_rezim=testovaci_rezim)
+        # Test mode remains isolated; production persistence requires explicit opt-in.
+        dlhodoba_pamat_povolena = testovaci_rezim or self.konfiguracia.sukromie.dlhodoba_pamat_povolena
+        self.pamat = SpravcaPamate(
+            self.koren, self.udalosti, testovaci_rezim=testovaci_rezim,
+            dlhodoba_pamat_povolena=dlhodoba_pamat_povolena,
+        )
         self.rozhodovac = RozhodovaciMechanizmus(self.udalosti)
         self.bezpecnost = BezpecnostnyRuntime(self.konfiguracia, self.udalosti)
         self.executor = Executor(self.bezpecnost, self.udalosti)
@@ -85,8 +90,13 @@ class SystemELA:
 
             # 2. Vnímanie/kognícia (vrátane načítania relevantných dlhodobých skúseností)
             with self.metriky.casovac("kognicia_ms"):
-                kontext_pamat = self.pamat.kontext_pre_spracovanie(obsah)
+                kontext_pamat = self.pamat.kontext_pre_spracovanie(obsah) if self.pamat.dlhodoba_povolena else {
+                    "pracovna_velkost": self.pamat.pracovna.velkost, "posledne_temy": "",
+                    "kontext": self.pamat.pracovna.kontext, "relevantne_skusenosti": [],
+                    "pocet_relevantnych_skusenosti": 0,
+                }
                 kog = self.kognicia.spracuj(typ_vstupu, obsah, metadata, kontext_pamat)
+            prim = kog.kontext.get("primarna_interpretacia", kog.reprezentacia.normalizovany_obsah)
             self.pamat.zaznamenaj_pracovne(kog.reprezentacia.normalizovany_obsah, {"krok": "kognicia"}, korelacny)
             pouzite_skusenosti = list(kog.kontext.get("pouzite_skusenosti") or [])
             pridaj_krok("kognicia", True, {
@@ -118,7 +128,7 @@ class SystemELA:
                 # Skúsiť najlepší kandidát s najvyšším skórom, ak existuje
                 if kog.kandidati:
                     najlepsi_kandidat = max(kog.kandidati, key=lambda k: k.skore)
-                    prim = kog.kontext.get("primarna_interpretacia", kog.reprezentacia.normalizovany_obsah)
+                    prim = najlepsi_kandidat.obsah
             # Pridanie kauzalného kontextu do odpovede
             if self.kauzalny_modul is not None:
                 kauzalna_príčina = self.kauzalny_modul.navrhn_príčinu(
@@ -127,9 +137,6 @@ class SystemELA:
                 )
                 if kauzalna_príčina:
                     prim = f"{prim} | kauzalná príčina: {kauzalna_príčina}"
-                    # Ak máme viacerých kandidátov a primárna interpretácia je nezávislá, použiť najlepší kandidát
-                    if len(kog.kandidati) > 1 and kog.kandidati[0].skore < 0.5:
-                        prim = kog.kandidati[0].obsah if kog.kandidati else prim
             
             # Ak je vysoká neistota a nemáme viacerých kandidátov, označiť potrebu ďalších informácií
             if meta.neistota > 0.7 and len(kog.kandidati) <= 1:
@@ -192,30 +199,22 @@ class SystemELA:
                 "pouzite_skusenosti": [s.get("id") for s in pouzite_skusenosti if s.get("id")],
                 "typ_vstupu": typ_vstupu,
             }
-            ep = self.pamat.uloz_dlhodobo(TypPamate.EPIZODICKA.value, f"Požiadavka: {obsah[:200]}", ep_meta, "orchestrator", 0.8, korelacny)
-            sem_meta = {
-                "poziadavka_id": poziadavka_id,
-                "relacia_id": identifikator_relacie,
-                "zdroj_epizody_id": ep.identifikator,
-                "stav_poznatku": "hypoteza" if (meta.neistota > 0.5 or not evaluacia.uspesnost) else "potvrdene",
-                "historia_zmien": [{"cas": teraz_iso(), "typ": "vytvorenie", "dovod": "spracovanie_pozadavky", "eval_id": evaluacia.identifikator}],
-                "spatne_vazby": [],
-            }
-            sem = self.pamat.uloz_dlhodobo(TypPamate.SEMANTICKA.value, f"Interpretácia: {kog.kontext.get('primarna_interpretacia','')[:200]}", sem_meta, "kognicia", 0.7 if evaluacia.uspesnost else 0.55, korelacny)
-            pridaj_krok("dlhodoba_pamat", True, {"ulozene": True, "epizoda_id": ep.identifikator, "poznatok_id": sem.identifikator})
+            if self.pamat.dlhodoba_povolena:
+                ep = self.pamat.uloz_dlhodobo(TypPamate.EPIZODICKA.value, f"Požiadavka: {obsah[:200]}", ep_meta, "orchestrator", 0.8, korelacny)
+                sem_meta = {
+                    "poziadavka_id": poziadavka_id,
+                    "relacia_id": identifikator_relacie,
+                    "zdroj_epizody_id": ep.identifikator,
+                    "stav_poznatku": "hypoteza" if (meta.neistota > 0.5 or not evaluacia.uspesnost) else "potvrdene",
+                    "historia_zmien": [{"cas": teraz_iso(), "typ": "vytvorenie", "dovod": "spracovanie_pozadavky", "eval_id": evaluacia.identifikator}],
+                    "spatne_vazby": [],
+                }
+                sem = self.pamat.uloz_dlhodobo(TypPamate.SEMANTICKA.value, f"Interpretácia: {prim[:200]}", sem_meta, "kognicia", 0.7 if evaluacia.uspesnost else 0.55, korelacny)
+                pridaj_krok("dlhodoba_pamat", True, {"ulozene": True, "epizoda_id": ep.identifikator, "poznatok_id": sem.identifikator})
+            else:
+                pridaj_krok("dlhodoba_pamat", True, {"ulozene": False, "dovod": "vypnute_nastavenim_sukromia"})
 
             # 8. Odpoveď
-            prim = kog.kontext.get("primarna_interpretacia", kog.reprezentacia.normalizovany_obsah)
-            
-            # Pridanie kauzalného kontextu do odpovede
-            if self.kauzalny_modul is not None:
-                kauzalna_príčina = self.kauzalny_modul.navrhn_príčinu(
-                    efektný_uzol=kog.reprezentacia.normalizovany_obsah,
-                    kandidáti=[k.obsah for k in kog.kandidati]
-                )
-                if kauzalna_príčina:
-                    prim = f"{prim} | kauzalná príčina: {kauzalna_príčina}"
-            
             if not kontrola.povolene:
                 odpoved_text = f"Akcia bola zamietnutá: {kontrola.dovod}"
                 stav = StavPoziadavky.ZAMIETNUTA.value

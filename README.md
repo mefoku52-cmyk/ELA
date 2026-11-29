@@ -1,17 +1,18 @@
 # ELA-AV0.1
 
-Výskumný softvérový systém na skúmanie kognitívnych
-mechanizmov, modelovania prostredia a testovateľných
-indikátorov odvodených z viacerých teórií vedomia.
+ELA je experimentálny výskumný prototyp s modulmi pre textovú interpretáciu, heuristické skórovanie neistoty, pamäť, plánovanie a bezpečnostnú bránu. Prítomnosť modulu ani úspešný test nedokazuje vedomie, všeobecnú inteligenciu, empirickú kalibráciu ani multimodálne porozumenie. Audio a obrazové schopnosti sa nesmú deklarovať bez skutočného dekódovania vstupu a validačných benchmarkov.
 
-## Zásady
-- Návrh akcie nie je jej vykonanie.
-- Externé modely sú predvolene vypnuté.
-- Hardvérové akcie sú predvolene vypnuté.
-- Experimenty musia byť reprodukovateľné a dohľadateľné.
-- Výsledok testu nie je automaticky dôkazom vedomia.
-- Neoverené tvrdenia sa označujú ako neoverené.
+## Bezpečnostné a súkromné predvolené nastavenia
 
-## Stav
-Čistá počiatočná štruktúra. Implementácia sa začne
-až po schválení koreňového manifestu.
+- Externé modely a hardvérové akcie sú vypnuté. Runtime je v režime iba na čítanie.
+- Trvalá pamäť je predvolene vypnutá; jej povolenie vyžaduje explicitné nastavenie `[sukromie] dlhodoba_pamat_povolena = true` v `konfiguracia/vychodzie_hodnoty.toml`. Pred zapnutím stanovte retenciu, vymazanie a prístupové pravidlá.
+- Testovací režim používa oddelený súbor pamäte.
+- Klientské API pole `schvalene` nie je dôveryhodným schválením; API ho odmieta. API nie je určené na vystavenie do nedôveryhodnej siete bez autentifikácie a server-side autorizácie.
+
+## Inštalácia a testy
+
+Vyžaduje Python 3.11 alebo novší. V čistom virtuálnom prostredí: `python -m venv .venv`, potom `source .venv/bin/activate`, `python -m pip install -r requirements-dev.txt` a `python -m pytest -q`. `pytest.ini` obmedzuje zber na kanonický adresár `testy/`; root-level pomocné skripty nie sú test suite.
+
+## Benchmarky a obmedzenia
+
+Aktuálne jadro je prevažne pravidlové. Kalibrácia neistoty, kvalita pamäťového vyhľadávania a kauzálne/časopriestorové predikcie si vyžadujú samostatné datasety a vyhodnotenie. Plán benchmarkov a ablácií je v [`experimenty/PROTOKOL_BENCHMARKOV.md`](experimenty/PROTOKOL_BENCHMARKOV.md); neuvádza sa žiadny neuskutočnený výsledok ako úspech.

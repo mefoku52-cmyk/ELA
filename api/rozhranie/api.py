@@ -45,8 +45,13 @@ class APIRozhranie:
         if not ok:
             return APIOdpoved(False, 400, chyba)
 
+        # Approval cannot be asserted by an untrusted client payload. The runtime is
+        # currently read-only; any claimed approval is rejected until a trusted flow exists.
+        if schvalene:
+            return APIOdpoved(False, 403, "Schválenie musí pochádzať z dôveryhodného autorizačného toku.")
+
         try:
-            vysledok = self._spracuj(obsah, identifikator_relacie, {"typ_vstupu": typ_vstupu, "metadata": metadata or {}, "schvalene": schvalene})
+            vysledok = self._spracuj(obsah, identifikator_relacie, {"typ_vstupu": typ_vstupu, "metadata": metadata or {}, "schvalene": False})
             return APIOdpoved(True, 200, "OK", vysledok)
-        except Exception as e:
-            return APIOdpoved(False, 500, f"Interná chyba: {e}")
+        except Exception:
+            return APIOdpoved(False, 500, "Interná chyba spracovania požiadavky.")

@@ -100,5 +100,7 @@
     "PASS_WITH_GAPS neznamená dokončenie všetkých plánovaných funkcií.",
     "AST kontrola syntaxe nie je bezpečnostný audit ani dôkaz správnosti.",
     "Úspešné testy nepotvrdzujú automaticky všetky produkčné scenáre."
-  ]
+  ],
+  "historical_notice": "Historický audit z 2026-10-23. Jeho PASS výsledok a 29 testov sa nevzťahujú na aktuálny HEAD; pozri aktuálny záverečný audit z 2026-11-29.",
+  "valid_for_current_head": false
 }
