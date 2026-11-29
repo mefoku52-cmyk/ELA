@@ -1,11 +1,14 @@
 """Kontrolovateľný autonómny cyklus ELA.
 
-Cyklus je bezpečný by default: používa existujúci orchestrátor v read-only režime,
-nezapisuje mimo úložiska projektu, podporuje stop signál a limit iterácií.
+Bezpečný by default: read-only spracovanie cez orchestrátor, stop signál,
+nudzové zastavenie, limit iterácií, odolný checkpoint a trvalá fronta úloh.
 """
 from __future__ import annotations
 
+import fcntl
+import hashlib
 import json
+import os
 import threading
 import time
 from dataclasses import asdict, dataclass, field
@@ -13,6 +16,297 @@ from pathlib import Path
 from typing import Any, Callable
 
 from jadro.spolocne.kontrakty import novy_id, teraz_iso
+
+
+def _fsync_dir(path: Path) -> None:
+    try:
+        fd = os.open(str(path), os.O_DIRECTORY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+    except Exception:
+        pass
+
+
+def _atomicky_zapis_json(cesta: Path, data: dict[str, Any]) -> None:
+    cesta.parent.mkdir(parents=True, exist_ok=True)
+    tmp = cesta.with_suffix(cesta.suffix + ".tmp")
+    with tmp.open("w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, cesta)
+    _fsync_dir(cesta.parent)
+    bak = cesta.with_suffix(cesta.suffix + ".bak")
+    try:
+        tmp_bak = bak.with_suffix(bak.suffix + ".tmp")
+        with tmp_bak.open("w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=2)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_bak, bak)
+        _fsync_dir(bak.parent)
+    except Exception:
+        pass
+
+
+def _bezpecne_nacitaj_json(cesta: Path) -> tuple[dict[str, Any] | None, str | None]:
+    if not cesta.exists():
+        return None, None
+    def _load(p: Path) -> dict[str, Any]:
+        with p.open("r", encoding="utf-8") as f:
+            data = json.load(f)
+        if not isinstance(data, dict):
+            raise ValueError("checkpoint musi byt objekt")
+        return data
+    try:
+        return _load(cesta), None
+    except Exception as e:
+        bak = cesta.with_suffix(cesta.suffix + ".bak")
+        if bak.exists():
+            try:
+                data = _load(bak)
+                try:
+                    _atomicky_zapis_json(cesta, data)
+                except Exception:
+                    pass
+                return data, f"obnovene_z_bak:{type(e).__name__}"
+            except Exception as e2:
+                return None, f"poskodeny_checkpoint:{type(e).__name__};bak:{type(e2).__name__}"
+        return None, f"poskodeny_checkpoint:{type(e).__name__}"
+
+
+class _SuborovyLock:
+    """Procesne-reentrantný súborový lock zdieľaný v rámci procesu podľa cesty."""
+
+    def __init__(self, cesta: Path) -> None:
+        self.cesta = Path(cesta)
+        self._fd: int | None = None
+        self._local = threading.RLock()
+        self._count = 0
+
+    def acquire(self, blocking: bool = True) -> bool:
+        self._local.acquire()
+        try:
+            self.cesta.parent.mkdir(parents=True, exist_ok=True)
+            if self._count == 0:
+                fd = os.open(str(self.cesta), os.O_CREAT | os.O_RDWR)
+                flags = fcntl.LOCK_EX | (0 if blocking else fcntl.LOCK_NB)
+                try:
+                    fcntl.flock(fd, flags)
+                except BlockingIOError:
+                    os.close(fd)
+                    self._local.release()
+                    return False
+                except Exception:
+                    os.close(fd)
+                    self._local.release()
+                    raise
+                self._fd = fd
+            self._count += 1
+            return True
+        except Exception:
+            try:
+                self._local.release()
+            except Exception:
+                pass
+            raise
+
+    def release(self) -> None:
+        try:
+            self._count -= 1
+            if self._count <= 0 and self._fd is not None:
+                try:
+                    fcntl.flock(self._fd, fcntl.LOCK_UN)
+                finally:
+                    os.close(self._fd)
+                    self._fd = None
+                self._count = 0
+        finally:
+            try:
+                self._local.release()
+            except Exception:
+                pass
+
+    def __enter__(self):
+        self.acquire(True)
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        self.release()
+        return False
+
+
+_LOCKY: dict[str, _SuborovyLock] = {}
+_LOCKY_GUARD = threading.Lock()
+
+
+def _lock_pre_cestu(cesta: Path) -> _SuborovyLock:
+    k = str(Path(cesta).resolve())
+    with _LOCKY_GUARD:
+        lock = _LOCKY.get(k)
+        if lock is None:
+            lock = _SuborovyLock(Path(cesta))
+            _LOCKY[k] = lock
+        return lock
+
+
+@dataclass
+class ZaznamUlohy:
+    uloha_id: str
+    obsah: str
+    stav: str = "caka"  # caka, spracovava_sa, dokoncena, zlyhala
+    pokusov: int = 0
+    max_pokusov: int = 3
+    vytvorene: str = field(default_factory=teraz_iso)
+    aktualizovane: str = field(default_factory=teraz_iso)
+    posledna_chyba: str | None = None
+    vysledok: dict[str, Any] | None = None
+    metadata: dict[str, Any] = field(default_factory=dict)
+
+    @staticmethod
+    def z_obsahu(obsah: str, uloha_id: str | None = None, metadata: dict[str, Any] | None = None, max_pokusov: int = 3) -> "ZaznamUlohy":
+        uid = uloha_id or f"uloha-{hashlib.sha256(f'{obsah}|{teraz_iso()}|{novy_id('u')}'.encode('utf-8')).hexdigest()[:16]}"
+        return ZaznamUlohy(uloha_id=uid, obsah=obsah, metadata=dict(metadata or {}), max_pokusov=max(1, int(max_pokusov)))
+
+
+class TrvalaFrontaUloh:
+    def __init__(self, cesta: str | Path) -> None:
+        self.cesta = Path(cesta)
+        self.lock_cesta = self.cesta.with_suffix(self.cesta.suffix + ".lock")
+        self._lock = _lock_pre_cestu(self.lock_cesta)
+        self._local = threading.RLock()
+
+    def _nacitaj(self) -> dict[str, Any]:
+        data, chyba = _bezpecne_nacitaj_json(self.cesta)
+        if data is None:
+            data = {"schema_verzia": 1, "ulohy": [], "dokoncene_ids": []}
+        data.setdefault("schema_verzia", 1)
+        data.setdefault("ulohy", [])
+        data.setdefault("dokoncene_ids", [])
+        # Recovery: nedokončené "spracovava_sa" po páde/reštarte vrátíme do fronty.
+        zmenene = False
+        for raw in data.get("ulohy", []):
+            if isinstance(raw, dict) and raw.get("stav") == "spracovava_sa":
+                raw["stav"] = "caka"
+                raw["aktualizovane"] = teraz_iso()
+                raw["posledna_chyba"] = raw.get("posledna_chyba") or "obnovene_po_restarte"
+                zmenene = True
+        if chyba:
+            data["posledna_chyba_obnovy"] = chyba
+        if zmenene:
+            try:
+                self._uloz(data)
+            except Exception:
+                pass
+        return data
+
+    def _uloz(self, data: dict[str, Any]) -> None:
+        _atomicky_zapis_json(self.cesta, data)
+
+    def pridaj(self, obsah: str, uloha_id: str | None = None, metadata: dict[str, Any] | None = None) -> ZaznamUlohy:
+        with self._local, self._lock:
+            data = self._nacitaj()
+            z = ZaznamUlohy.z_obsahu(obsah, uloha_id=uloha_id, metadata=metadata)
+            existujuce = {u.get("uloha_id") for u in data["ulohy"] if isinstance(u, dict)}
+            if z.uloha_id in existujuce or z.uloha_id in set(data.get("dokoncene_ids") or []):
+                return z
+            data["ulohy"].append(asdict(z))
+            self._uloz(data)
+            return z
+
+    def pridaj_viac(self, obsahy: list[str], prefix_id: str = "uloha") -> list[ZaznamUlohy]:
+        out = []
+        for i, obsah in enumerate(obsahy, start=1):
+            uid = f"{prefix_id}-{i:04d}-{hashlib.sha256(obsah.encode('utf-8')).hexdigest()[:10]}"
+            out.append(self.pridaj(obsah, uloha_id=uid))
+        return out
+
+    def rezervuj_dalsiu(self) -> ZaznamUlohy | None:
+        with self._local, self._lock:
+            data = self._nacitaj()
+            dokoncene = set(data.get("dokoncene_ids") or [])
+            zmenene = False
+            for raw in data.get("ulohy", []):
+                if not isinstance(raw, dict):
+                    continue
+                if raw.get("uloha_id") in dokoncene:
+                    continue
+                if raw.get("stav") == "caka":
+                    pokusov = int(raw.get("pokusov", 0))
+                    max_p = max(1, int(raw.get("max_pokusov", 3)))
+                    if pokusov >= max_p:
+                        raw["stav"] = "zlyhala"
+                        raw["aktualizovane"] = teraz_iso()
+                        raw["posledna_chyba"] = raw.get("posledna_chyba") or "prekroceny_limit_pokusov"
+                        zmenene = True
+                        continue
+                    raw["stav"] = "spracovava_sa"
+                    raw["pokusov"] = pokusov + 1
+                    raw["aktualizovane"] = teraz_iso()
+                    self._uloz(data)
+                    return ZaznamUlohy(**{k: raw.get(k) for k in ZaznamUlohy.__dataclass_fields__.keys() if k in raw})
+            if zmenene:
+                self._uloz(data)
+            return None
+
+    def potvrd(self, uloha_id: str, vysledok: dict[str, Any] | None = None) -> None:
+        with self._local, self._lock:
+            data = self._nacitaj()
+            dokoncene = set(data.get("dokoncene_ids") or [])
+            dokoncene.add(uloha_id)
+            data["dokoncene_ids"] = sorted(dokoncene)
+            nove = []
+            for raw in data.get("ulohy", []):
+                if not isinstance(raw, dict):
+                    continue
+                if raw.get("uloha_id") == uloha_id:
+                    raw["stav"] = "dokoncena"
+                    raw["aktualizovane"] = teraz_iso()
+                    raw["vysledok"] = vysledok
+                nove.append(raw)
+            data["ulohy"] = nove
+            self._uloz(data)
+
+    def zlyhala(self, uloha_id: str, chyba: str = "") -> None:
+        with self._local, self._lock:
+            data = self._nacitaj()
+            for raw in data.get("ulohy", []):
+                if isinstance(raw, dict) and raw.get("uloha_id") == uloha_id:
+                    raw["stav"] = "zlyhala"
+                    raw["aktualizovane"] = teraz_iso()
+                    raw["posledna_chyba"] = chyba
+            self._uloz(data)
+
+    def vrat_do_fronty(self, uloha_id: str, chyba: str = "") -> None:
+        with self._local, self._lock:
+            data = self._nacitaj()
+            for raw in data.get("ulohy", []):
+                if isinstance(raw, dict) and raw.get("uloha_id") == uloha_id:
+                    pokusov = int(raw.get("pokusov", 0))
+                    max_p = max(1, int(raw.get("max_pokusov", 3)))
+                    raw["aktualizovane"] = teraz_iso()
+                    raw["posledna_chyba"] = chyba
+                    if pokusov >= max_p:
+                        raw["stav"] = "zlyhala"
+                    else:
+                        raw["stav"] = "caka"
+            self._uloz(data)
+
+    def stav(self) -> dict[str, Any]:
+        with self._local, self._lock:
+            data = self._nacitaj()
+            ulohy = [u for u in data.get("ulohy", []) if isinstance(u, dict)]
+            return {
+                "celkom": len(ulohy),
+                "caka": sum(1 for u in ulohy if u.get("stav") == "caka"),
+                "spracovava_sa": sum(1 for u in ulohy if u.get("stav") == "spracovava_sa"),
+                "dokoncene": sum(1 for u in ulohy if u.get("stav") == "dokoncena"),
+                "zlyhala": sum(1 for u in ulohy if u.get("stav") == "zlyhala"),
+                "dokoncene_ids": len(data.get("dokoncene_ids") or []),
+                "posledna_chyba_obnovy": data.get("posledna_chyba_obnovy"),
+            }
 
 
 @dataclass
@@ -28,44 +322,87 @@ class StavAutonomnehoBehu:
     checkpoint_cesta: str | None = None
     obnovene_z_checkpointu: bool = False
     posledny_checkpoint: str | None = None
+    posledna_uloha_id: str | None = None
+    dokoncene_ulohy_ids: list[str] = field(default_factory=list)
+    checkpoint_chyba: str | None = None
 
     def ako_slovnik(self) -> dict[str, Any]:
         return asdict(self)
 
 
 class AutonomnyBeh:
-    def __init__(self, system: Any, stop_event: threading.Event | None = None, checkpoint_cesta: str | Path | None = None) -> None:
+    def __init__(self, system: Any, stop_event: threading.Event | None = None, checkpoint_cesta: str | Path | None = None, fronta_cesta: str | Path | None = None) -> None:
         self.system = system
         self.stop_event = stop_event or threading.Event()
         self._lock = threading.RLock()
         self.checkpoint_cesta = Path(checkpoint_cesta) if checkpoint_cesta is not None else None
+        self._checkpoint_lock = _lock_pre_cestu(self.checkpoint_cesta.with_suffix(self.checkpoint_cesta.suffix + ".lock")) if self.checkpoint_cesta else None
+        self.fronta = TrvalaFrontaUloh(Path(fronta_cesta)) if fronta_cesta is not None else None
         self.stav = StavAutonomnehoBehu(beh_id=novy_id("auto"), checkpoint_cesta=str(self.checkpoint_cesta) if self.checkpoint_cesta else None)
+
+    def _je_nudzove(self) -> bool:
+        try:
+            bezp = getattr(self.system, "bezpecnost", None)
+            nudz = getattr(bezp, "nudzove", None)
+            return bool(getattr(nudz, "je_aktivne", False))
+        except Exception:
+            return False
 
     def _uloz_checkpoint(self) -> None:
         if self.checkpoint_cesta is None:
             return
-        self.checkpoint_cesta.parent.mkdir(parents=True, exist_ok=True)
-        docasny = self.checkpoint_cesta.with_suffix(self.checkpoint_cesta.suffix + ".tmp")
-        data = self.stav.ako_slovnik()
-        data["posledny_checkpoint"] = teraz_iso()
-        docasny.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-        docasny.replace(self.checkpoint_cesta)
-        self.stav.posledny_checkpoint = data["posledny_checkpoint"]
+        with self._lock:
+            data = self.stav.ako_slovnik()
+            data["posledny_checkpoint"] = teraz_iso()
+            # dedup set stability
+            data["dokoncene_ulohy_ids"] = sorted(set(data.get("dokoncene_ulohy_ids") or []))
+            self.stav.dokoncene_ulohy_ids = list(data["dokoncene_ulohy_ids"])
+        lock = self._checkpoint_lock
+        if lock is not None:
+            with lock:
+                _atomicky_zapis_json(self.checkpoint_cesta, data)
+        else:
+            _atomicky_zapis_json(self.checkpoint_cesta, data)
+        with self._lock:
+            self.stav.posledny_checkpoint = data["posledny_checkpoint"]
+            self.stav.checkpoint_chyba = None
 
     def nacitaj_checkpoint(self) -> StavAutonomnehoBehu | None:
-        if self.checkpoint_cesta is None or not self.checkpoint_cesta.exists():
+        if self.checkpoint_cesta is None:
             return None
-        try:
-            data = json.loads(self.checkpoint_cesta.read_text(encoding="utf-8"))
-        except Exception:
+        lock = self._checkpoint_lock
+        if lock is not None:
+            with lock:
+                data, chyba = _bezpecne_nacitaj_json(self.checkpoint_cesta)
+        else:
+            data, chyba = _bezpecne_nacitaj_json(self.checkpoint_cesta)
+        if data is None:
+            with self._lock:
+                self.stav.checkpoint_chyba = chyba
+            return None
+        # Minimálna validácia schémy - poškodený/nekompletný checkpoint nesmie prepisovať stav nekontrolovane.
+        if not isinstance(data.get("beh_id", "auto"), str):
+            with self._lock:
+                self.stav.checkpoint_chyba = "neplatna_schema_checkpointu"
             return None
         with self._lock:
+            povolene = {
+                "beh_id", "bezi", "iteracia", "posledny_vysledok", "chyba", "zaciatok", "koniec",
+                "identifikator_relacie", "checkpoint_cesta", "obnovene_z_checkpointu", "posledny_checkpoint",
+                "posledna_uloha_id", "dokoncene_ulohy_ids", "checkpoint_chyba",
+            }
             for k, v in data.items():
-                if hasattr(self.stav, k):
+                if k in povolene and hasattr(self.stav, k):
                     setattr(self.stav, k, v)
             self.stav.obnovene_z_checkpointu = True
             self.stav.bezi = False
             self.stav.checkpoint_cesta = str(self.checkpoint_cesta)
+            self.stav.checkpoint_chyba = chyba
+            self.stav.dokoncene_ulohy_ids = sorted(set(self.stav.dokoncene_ulohy_ids or []))
+            try:
+                self.stav.iteracia = int(self.stav.iteracia or 0)
+            except Exception:
+                self.stav.iteracia = 0
         return self.stav
 
     def zastav(self) -> None:
@@ -73,7 +410,10 @@ class AutonomnyBeh:
         with self._lock:
             self.stav.bezi = False
             self.stav.koniec = teraz_iso()
+        try:
             self._uloz_checkpoint()
+        except Exception:
+            pass
 
     def spust(
         self,
@@ -85,79 +425,119 @@ class AutonomnyBeh:
         schvalene: bool = False,
         reset_stop_event: bool = False,
         obnov_z_checkpointu: bool = False,
+        fronta: TrvalaFrontaUloh | None = None,
     ) -> StavAutonomnehoBehu:
         if max_iteracii < 1:
             raise ValueError("max_iteracii musi byt aspon 1")
+        fronta = fronta or self.fronta
         if obnov_z_checkpointu:
             self.nacitaj_checkpoint()
+        if reset_stop_event:
+            self.stop_event.clear()
         with self._lock:
+            if self.stav.bezi:
+                # ochrana pred paralelným spustením na rovnakej inštancii
+                return self.stav
             self.stav.bezi = True
             self.stav.chyba = None
             self.stav.koniec = None
             self.stav.identifikator_relacie = identifikator_relacie
             self.stav.checkpoint_cesta = str(self.checkpoint_cesta) if self.checkpoint_cesta else None
-        if reset_stop_event:
-            self.stop_event.clear()
+            self.stav.dokoncene_ulohy_ids = sorted(set(self.stav.dokoncene_ulohy_ids or []))
         posledny: dict[str, Any] | None = self.stav.posledny_vysledok
         start_iteracia = self.stav.iteracia + 1 if obnov_z_checkpointu and self.stav.iteracia > 0 else 1
+        if vstupy and fronta is not None:
+            fronta.pridaj_viac(list(vstupy))
+            vstupy = None
         try:
-            if self.stop_event.is_set():
-                with self._lock:
-                    self.stav.bezi = False
-                    self.stav.koniec = teraz_iso()
-                    self._uloz_checkpoint()
-                return self.stav
             for i in range(start_iteracia, max_iteracii + 1):
-                if self.stop_event.is_set():
+                if self.stop_event.is_set() or self._je_nudzove():
+                    if self._je_nudzove():
+                        self.stop_event.set()
                     break
-                obsah: str | None
-                if generator_vstupu is not None:
+                uloha_id = None
+                obsah: str | None = None
+                if fronta is not None and generator_vstupu is None and vstupy is None:
+                    zaznam = fronta.rezervuj_dalsiu()
+                    if zaznam is None:
+                        break
+                    uloha_id = zaznam.uloha_id
+                    if uloha_id in set(self.stav.dokoncene_ulohy_ids or []):
+                        fronta.potvrd(uloha_id, vysledok={"preskocene": "duplicitne"})
+                        continue
+                    obsah = zaznam.obsah
+                elif generator_vstupu is not None:
                     obsah = generator_vstupu(i, posledny)
+                    uloha_id = f"gen-{i}-{hashlib.sha256(str(obsah).encode('utf-8', 'ignore')).hexdigest()[:12]}"
                 elif vstupy:
                     obsah = vstupy[(i - 1) % len(vstupy)]
+                    uloha_id = f"mem-{i}-{hashlib.sha256(str(obsah).encode('utf-8', 'ignore')).hexdigest()[:12]}"
                 else:
-                    obsah = None
+                    break
                 if obsah is None:
                     break
-                vys = self.system.spracuj_pozadavku(
-                    obsah,
-                    identifikator_relacie=identifikator_relacie,
-                    typ_vstupu="text",
-                    schvalene=schvalene,
-                )
-                posledny = vys.ako_slovnik() if hasattr(vys, "ako_slovnik") else dict(vys)
-                with self._lock:
-                    self.stav.iteracia = i
-                    self.stav.posledny_vysledok = posledny
-                    self._uloz_checkpoint()
-                # Spätná väzba z vlastného vyhodnotenia - kontrolovateľná, bez zmeny bezpečnosti
-                if hasattr(self.system, "pridaj_spatnu_vazbu"):
-                    hodnotenie = "pozitivne" if posledny.get("uspesna") else "negativne"
-                    ciel_id = (posledny.get("metadata") or {}).get("poznatok_id")
-                    self.system.pridaj_spatnu_vazbu(
-                        hodnotenie=hodnotenie,
-                        komentar="autonomne_vyhodnotenie",
-                        ciel_id=ciel_id,
-                        kontext=obsah,
-                        dovod="autonomny_cyklus",
-                        metadata={"beh_id": self.stav.beh_id, "iteracia": i},
+                if uloha_id and uloha_id in set(self.stav.dokoncene_ulohy_ids or []):
+                    continue
+                if self.stop_event.is_set() or self._je_nudzove():
+                    if self._je_nudzove():
+                        self.stop_event.set()
+                    if fronta is not None and uloha_id:
+                        fronta.vrat_do_fronty(uloha_id, chyba="zastavene_pred_spracovanim")
+                    break
+                try:
+                    vys = self.system.spracuj_pozadavku(
+                        obsah,
+                        identifikator_relacie=identifikator_relacie,
+                        typ_vstupu="text",
+                        schvalene=schvalene,
                     )
+                    posledny = vys.ako_slovnik() if hasattr(vys, "ako_slovnik") else dict(vys)
+                    with self._lock:
+                        self.stav.iteracia = i
+                        self.stav.posledny_vysledok = posledny
+                        self.stav.posledna_uloha_id = uloha_id
+                        if uloha_id:
+                            ids = set(self.stav.dokoncene_ulohy_ids or [])
+                            ids.add(uloha_id)
+                            self.stav.dokoncene_ulohy_ids = sorted(ids)
+                    self._uloz_checkpoint()
+                    if fronta is not None and uloha_id:
+                        fronta.potvrd(uloha_id, vysledok=posledny)
+                    if hasattr(self.system, "pridaj_spatnu_vazbu"):
+                        hodnotenie = "pozitivne" if posledny.get("uspesna") else "negativne"
+                        ciel_id = (posledny.get("metadata") or {}).get("poznatok_id")
+                        self.system.pridaj_spatnu_vazbu(
+                            hodnotenie=hodnotenie,
+                            komentar="autonomne_vyhodnotenie",
+                            ciel_id=ciel_id,
+                            kontext=obsah,
+                            dovod="autonomny_cyklus",
+                            metadata={"beh_id": self.stav.beh_id, "iteracia": i, "uloha_id": uloha_id},
+                        )
+                except Exception as e:
+                    if fronta is not None and uloha_id:
+                        fronta.vrat_do_fronty(uloha_id, chyba=str(e))
+                    raise
                 if interval_s > 0:
-                    # spánok po častiach, aby bol stop responsívny
                     koniec = time.monotonic() + interval_s
                     while time.monotonic() < koniec:
-                        if self.stop_event.is_set():
+                        if self.stop_event.is_set() or self._je_nudzove():
+                            if self._je_nudzove():
+                                self.stop_event.set()
                             break
                         time.sleep(min(0.05, interval_s))
             with self._lock:
                 self.stav.bezi = False
                 self.stav.koniec = teraz_iso()
-                self._uloz_checkpoint()
+            self._uloz_checkpoint()
             return self.stav
         except Exception as e:
             with self._lock:
                 self.stav.bezi = False
                 self.stav.chyba = str(e)
                 self.stav.koniec = teraz_iso()
+            try:
                 self._uloz_checkpoint()
+            except Exception:
+                pass
             return self.stav
