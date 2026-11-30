@@ -1,0 +1,632 @@
+diff --git a/behove_prostredie/autonomny_beh.py b/behove_prostredie/autonomny_beh.py
+index 0dc7f07..65e37da 100644
+--- a/behove_prostredie/autonomny_beh.py
++++ b/behove_prostredie/autonomny_beh.py
+@@ -12,6 +12,7 @@ import os
+ import threading
+ import time
+ from dataclasses import asdict, dataclass, field
++from datetime import datetime, timezone
+ from pathlib import Path
+ from typing import Any, Callable
+ 
+@@ -152,6 +153,23 @@ def _lock_pre_cestu(cesta: Path) -> _SuborovyLock:
+         return lock
+ 
+ 
++def _iso_teraz() -> str:
++    return datetime.now(timezone.utc).isoformat()
++
++
++def _parse_iso(cas: str | None) -> datetime | None:
++    if not cas:
++        return None
++    try:
++        c = cas.replace("Z", "+00:00")
++        dt = datetime.fromisoformat(c)
++        if dt.tzinfo is None:
++            dt = dt.replace(tzinfo=timezone.utc)
++        return dt.astimezone(timezone.utc)
++    except Exception:
++        return None
++
++
+ @dataclass
+ class ZaznamUlohy:
+     uloha_id: str
+@@ -164,6 +182,9 @@ class ZaznamUlohy:
+     posledna_chyba: str | None = None
+     vysledok: dict[str, Any] | None = None
+     metadata: dict[str, Any] = field(default_factory=dict)
++    vlastnik: str | None = None
++    lease_do: str | None = None
++    lease_token: str | None = None
+ 
+     @staticmethod
+     def z_obsahu(obsah: str, uloha_id: str | None = None, metadata: dict[str, Any] | None = None, max_pokusov: int = 3) -> "ZaznamUlohy":
+@@ -172,27 +193,40 @@ class ZaznamUlohy:
+ 
+ 
+ class TrvalaFrontaUloh:
+-    def __init__(self, cesta: str | Path) -> None:
++    def __init__(self, cesta: str | Path, default_lease_s: float = 30.0) -> None:
+         self.cesta = Path(cesta)
+         self.lock_cesta = self.cesta.with_suffix(self.cesta.suffix + ".lock")
+         self._lock = _lock_pre_cestu(self.lock_cesta)
+         self._local = threading.RLock()
++        self.default_lease_s = max(1.0, float(default_lease_s))
+ 
+     def _nacitaj(self) -> dict[str, Any]:
+         data, chyba = _bezpecne_nacitaj_json(self.cesta)
+         if data is None:
+-            data = {"schema_verzia": 1, "ulohy": [], "dokoncene_ids": []}
+-        data.setdefault("schema_verzia", 1)
++            if chyba and "poskodeny_checkpoint" in chyba:
++                raise RuntimeError(f"Fronta uloh je poskodena a neobnovitelna: {chyba}")
++            data = {"schema_verzia": 2, "ulohy": [], "dokoncene_ids": []}
++        data.setdefault("schema_verzia", 2)
+         data.setdefault("ulohy", [])
+         data.setdefault("dokoncene_ids", [])
+-        # Recovery: nedokončené "spracovava_sa" po páde/reštarte vrátíme do fronty.
++        teraz = datetime.now(timezone.utc)
+         zmenene = False
+         for raw in data.get("ulohy", []):
+-            if isinstance(raw, dict) and raw.get("stav") == "spracovava_sa":
+-                raw["stav"] = "caka"
+-                raw["aktualizovane"] = teraz_iso()
+-                raw["posledna_chyba"] = raw.get("posledna_chyba") or "obnovene_po_restarte"
+-                zmenene = True
++            if not isinstance(raw, dict):
++                continue
++            raw.setdefault("max_pokusov", 3)
++            if raw.get("stav") == "spracovava_sa":
++                lease_do = _parse_iso(raw.get("lease_do"))
++                if lease_do is None or lease_do <= teraz:
++                    pokusov = int(raw.get("pokusov", 0))
++                    max_p = max(1, int(raw.get("max_pokusov", 3)))
++                    raw["aktualizovane"] = teraz_iso()
++                    raw["posledna_chyba"] = raw.get("posledna_chyba") or "lease_vyprsala"
++                    raw["vlastnik"] = None
++                    raw["lease_token"] = None
++                    raw["lease_do"] = None
++                    raw["stav"] = "zlyhala" if pokusov >= max_p else "caka"
++                    zmenene = True
+         if chyba:
+             data["posledna_chyba_obnovy"] = chyba
+         if zmenene:
+@@ -223,16 +257,33 @@ class TrvalaFrontaUloh:
+             out.append(self.pridaj(obsah, uloha_id=uid))
+         return out
+ 
+-    def rezervuj_dalsiu(self) -> ZaznamUlohy | None:
++    def rezervuj_dalsiu(self, vlastnik: str, lease_s: float | None = None) -> ZaznamUlohy | None:
+         with self._local, self._lock:
+             data = self._nacitaj()
+             dokoncene = set(data.get("dokoncene_ids") or [])
+             zmenene = False
++            teraz = datetime.now(timezone.utc)
++            lease_s = self.default_lease_s if lease_s is None else max(1.0, float(lease_s))
+             for raw in data.get("ulohy", []):
+                 if not isinstance(raw, dict):
+                     continue
+-                if raw.get("uloha_id") in dokoncene:
++                uid = raw.get("uloha_id")
++                if uid in dokoncene or raw.get("stav") == "dokoncena":
+                     continue
++                if raw.get("stav") == "spracovava_sa":
++                    lease_do = _parse_iso(raw.get("lease_do"))
++                    if lease_do is not None and lease_do > teraz:
++                        continue
++                    # expirovaný lease -> uvoľniť
++                    pokusov = int(raw.get("pokusov", 0))
++                    max_p = max(1, int(raw.get("max_pokusov", 3)))
++                    raw["aktualizovane"] = teraz_iso()
++                    raw["posledna_chyba"] = raw.get("posledna_chyba") or "lease_vyprsala"
++                    raw["vlastnik"] = None
++                    raw["lease_token"] = None
++                    raw["lease_do"] = None
++                    raw["stav"] = "zlyhala" if pokusov >= max_p else "caka"
++                    zmenene = True
+                 if raw.get("stav") == "caka":
+                     pokusov = int(raw.get("pokusov", 0))
+                     max_p = max(1, int(raw.get("max_pokusov", 3)))
+@@ -242,57 +293,112 @@ class TrvalaFrontaUloh:
+                         raw["posledna_chyba"] = raw.get("posledna_chyba") or "prekroceny_limit_pokusov"
+                         zmenene = True
+                         continue
++                    token = novy_id("lease")
+                     raw["stav"] = "spracovava_sa"
+                     raw["pokusov"] = pokusov + 1
+                     raw["aktualizovane"] = teraz_iso()
++                    raw["vlastnik"] = vlastnik
++                    raw["lease_token"] = token
++                    raw["lease_do"] = datetime.fromtimestamp(teraz.timestamp() + lease_s, tz=timezone.utc).isoformat()
+                     self._uloz(data)
+                     return ZaznamUlohy(**{k: raw.get(k) for k in ZaznamUlohy.__dataclass_fields__.keys() if k in raw})
+             if zmenene:
+                 self._uloz(data)
+             return None
+ 
+-    def potvrd(self, uloha_id: str, vysledok: dict[str, Any] | None = None) -> None:
++    def potvrd(self, uloha_id: str, vlastnik: str | None = None, lease_token: str | None = None, vysledok: dict[str, Any] | None = None) -> bool:
+         with self._local, self._lock:
+             data = self._nacitaj()
+             dokoncene = set(data.get("dokoncene_ids") or [])
+-            dokoncene.add(uloha_id)
+-            data["dokoncene_ids"] = sorted(dokoncene)
+             nove = []
++            potvrdene = False
+             for raw in data.get("ulohy", []):
+                 if not isinstance(raw, dict):
+                     continue
+                 if raw.get("uloha_id") == uloha_id:
+-                    raw["stav"] = "dokoncena"
+-                    raw["aktualizovane"] = teraz_iso()
+-                    raw["vysledok"] = vysledok
++                    if raw.get("stav") == "dokoncena" or uloha_id in dokoncene:
++                        potvrdene = True
++                    elif raw.get("stav") == "spracovava_sa":
++                        if vlastnik is not None and raw.get("vlastnik") != vlastnik:
++                            pass
++                        elif lease_token is not None and raw.get("lease_token") != lease_token:
++                            pass
++                        else:
++                            raw["stav"] = "dokoncena"
++                            raw["aktualizovane"] = teraz_iso()
++                            raw["vysledok"] = vysledok
++                            raw["vlastnik"] = None
++                            raw["lease_token"] = None
++                            raw["lease_do"] = None
++                            dokoncene.add(uloha_id)
++                            potvrdene = True
+                 nove.append(raw)
+             data["ulohy"] = nove
++            data["dokoncene_ids"] = sorted(dokoncene)
+             self._uloz(data)
++            return potvrdene
+ 
+-    def zlyhala(self, uloha_id: str, chyba: str = "") -> None:
++    def zlyhala(self, uloha_id: str, chyba: str = "", vlastnik: str | None = None, lease_token: str | None = None) -> bool:
+         with self._local, self._lock:
+             data = self._nacitaj()
++            ok = False
+             for raw in data.get("ulohy", []):
+                 if isinstance(raw, dict) and raw.get("uloha_id") == uloha_id:
++                    if raw.get("stav") != "spracovava_sa":
++                        continue
++                    if vlastnik is not None and raw.get("vlastnik") != vlastnik:
++                        continue
++                    if lease_token is not None and raw.get("lease_token") != lease_token:
++                        continue
+                     raw["stav"] = "zlyhala"
+                     raw["aktualizovane"] = teraz_iso()
+                     raw["posledna_chyba"] = chyba
++                    raw["vlastnik"] = None
++                    raw["lease_token"] = None
++                    raw["lease_do"] = None
++                    ok = True
+             self._uloz(data)
++            return ok
+ 
+-    def vrat_do_fronty(self, uloha_id: str, chyba: str = "") -> None:
++    def vrat_do_fronty(self, uloha_id: str, chyba: str = "", vlastnik: str | None = None, lease_token: str | None = None) -> bool:
+         with self._local, self._lock:
+             data = self._nacitaj()
++            ok = False
+             for raw in data.get("ulohy", []):
+                 if isinstance(raw, dict) and raw.get("uloha_id") == uloha_id:
++                    if raw.get("stav") != "spracovava_sa":
++                        continue
++                    if vlastnik is not None and raw.get("vlastnik") != vlastnik:
++                        continue
++                    if lease_token is not None and raw.get("lease_token") != lease_token:
++                        continue
+                     pokusov = int(raw.get("pokusov", 0))
+                     max_p = max(1, int(raw.get("max_pokusov", 3)))
+                     raw["aktualizovane"] = teraz_iso()
+                     raw["posledna_chyba"] = chyba
+-                    if pokusov >= max_p:
+-                        raw["stav"] = "zlyhala"
+-                    else:
+-                        raw["stav"] = "caka"
++                    raw["vlastnik"] = None
++                    raw["lease_token"] = None
++                    raw["lease_do"] = None
++                    raw["stav"] = "zlyhala" if pokusov >= max_p else "caka"
++                    ok = True
+             self._uloz(data)
++            return ok
++
++    def obnov_lease(self, uloha_id: str, vlastnik: str, lease_token: str, lease_s: float | None = None) -> bool:
++        with self._local, self._lock:
++            data = self._nacitaj()
++            lease_s = self.default_lease_s if lease_s is None else max(1.0, float(lease_s))
++            ok = False
++            teraz = datetime.now(timezone.utc)
++            for raw in data.get("ulohy", []):
++                if isinstance(raw, dict) and raw.get("uloha_id") == uloha_id and raw.get("stav") == "spracovava_sa":
++                    if raw.get("vlastnik") == vlastnik and raw.get("lease_token") == lease_token:
++                        raw["lease_do"] = datetime.fromtimestamp(teraz.timestamp() + lease_s, tz=timezone.utc).isoformat()
++                        raw["aktualizovane"] = teraz_iso()
++                        ok = True
++            if ok:
++                self._uloz(data)
++            return ok
+ 
+     def stav(self) -> dict[str, Any]:
+         with self._local, self._lock:
+@@ -331,13 +437,15 @@ class StavAutonomnehoBehu:
+ 
+ 
+ class AutonomnyBeh:
+-    def __init__(self, system: Any, stop_event: threading.Event | None = None, checkpoint_cesta: str | Path | None = None, fronta_cesta: str | Path | None = None) -> None:
++    def __init__(self, system: Any, stop_event: threading.Event | None = None, checkpoint_cesta: str | Path | None = None, fronta_cesta: str | Path | None = None, worker_id: str | None = None, lease_s: float = 30.0) -> None:
+         self.system = system
+         self.stop_event = stop_event or threading.Event()
+         self._lock = threading.RLock()
+         self.checkpoint_cesta = Path(checkpoint_cesta) if checkpoint_cesta is not None else None
+         self._checkpoint_lock = _lock_pre_cestu(self.checkpoint_cesta.with_suffix(self.checkpoint_cesta.suffix + ".lock")) if self.checkpoint_cesta else None
+-        self.fronta = TrvalaFrontaUloh(Path(fronta_cesta)) if fronta_cesta is not None else None
++        self.fronta = TrvalaFrontaUloh(Path(fronta_cesta), default_lease_s=lease_s) if fronta_cesta is not None else None
++        self.worker_id = worker_id or novy_id("worker")
++        self.lease_s = max(1.0, float(lease_s))
+         self.stav = StavAutonomnehoBehu(beh_id=novy_id("auto"), checkpoint_cesta=str(self.checkpoint_cesta) if self.checkpoint_cesta else None)
+ 
+     def _je_nudzove(self) -> bool:
+@@ -479,12 +587,12 @@ class AutonomnyBeh:
+                 uloha_id = None
+                 obsah: str | None = None
+                 if fronta is not None and generator_vstupu is None and vstupy is None:
+-                    zaznam = fronta.rezervuj_dalsiu()
++                    zaznam = fronta.rezervuj_dalsiu(vlastnik=self.worker_id, lease_s=self.lease_s)
+                     if zaznam is None:
+                         break
+                     uloha_id = zaznam.uloha_id
+                     if uloha_id in set(self.stav.dokoncene_ulohy_ids or []):
+-                        fronta.potvrd(uloha_id, vysledok={"preskocene": "duplicitne"})
++                        fronta.potvrd(uloha_id, vlastnik=self.worker_id, lease_token=zaznam.lease_token, vysledok={"preskocene": "duplicitne"})
+                         continue
+                     obsah = zaznam.obsah
+                 elif generator_vstupu is not None:
+@@ -502,8 +610,8 @@ class AutonomnyBeh:
+                 if self.stop_event.is_set() or self._je_nudzove():
+                     if self._je_nudzove():
+                         self.stop_event.set()
+-                    if fronta is not None and uloha_id:
+-                        fronta.vrat_do_fronty(uloha_id, chyba="zastavene_pred_spracovanim")
++                    if fronta is not None and uloha_id and 'zaznam' in locals() and zaznam is not None:
++                        fronta.vrat_do_fronty(uloha_id, chyba="zastavene_pred_spracovanim", vlastnik=self.worker_id, lease_token=zaznam.lease_token)
+                     break
+                 try:
+                     vys = self.system.spracuj_pozadavku(
+@@ -511,6 +619,7 @@ class AutonomnyBeh:
+                         identifikator_relacie=identifikator_relacie,
+                         typ_vstupu="text",
+                         schvalene=schvalene,
++                        metadata={"uloha_id": uloha_id, "autonomny_beh_id": self.stav.beh_id, "idempotency_key": uloha_id},
+                     )
+                     posledny = vys.ako_slovnik() if hasattr(vys, "ako_slovnik") else dict(vys)
+                     with self._lock:
+@@ -522,8 +631,8 @@ class AutonomnyBeh:
+                             ids.add(uloha_id)
+                             self.stav.dokoncene_ulohy_ids = sorted(ids)
+                     self._uloz_checkpoint()
+-                    if fronta is not None and uloha_id:
+-                        fronta.potvrd(uloha_id, vysledok=posledny)
++                    if fronta is not None and uloha_id and 'zaznam' in locals() and zaznam is not None:
++                        fronta.potvrd(uloha_id, vlastnik=self.worker_id, lease_token=zaznam.lease_token, vysledok=posledny)
+                     if hasattr(self.system, "pridaj_spatnu_vazbu"):
+                         hodnotenie = "pozitivne" if posledny.get("uspesna") else "negativne"
+                         ciel_id = (posledny.get("metadata") or {}).get("poznatok_id")
+@@ -536,9 +645,14 @@ class AutonomnyBeh:
+                             metadata={"beh_id": self.stav.beh_id, "iteracia": i, "uloha_id": uloha_id},
+                         )
+                 except Exception as e:
+-                    if fronta is not None and uloha_id:
+-                        fronta.vrat_do_fronty(uloha_id, chyba=str(e))
++                    if fronta is not None and uloha_id and 'zaznam' in locals() and zaznam is not None:
++                        fronta.vrat_do_fronty(uloha_id, chyba=str(e), vlastnik=self.worker_id, lease_token=zaznam.lease_token)
+                     raise
++                if fronta is not None and 'zaznam' in locals() and zaznam is not None and uloha_id:
++                    try:
++                        fronta.obnov_lease(uloha_id, self.worker_id, zaznam.lease_token, self.lease_s)
++                    except Exception:
++                        pass
+                 if interval_s > 0:
+                     koniec = time.monotonic() + interval_s
+                     while time.monotonic() < koniec:
+@@ -546,6 +660,11 @@ class AutonomnyBeh:
+                             if self._je_nudzove():
+                                 self.stop_event.set()
+                             break
++                        if fronta is not None and 'zaznam' in locals() and zaznam is not None and uloha_id:
++                            try:
++                                fronta.obnov_lease(uloha_id, self.worker_id, zaznam.lease_token, self.lease_s)
++                            except Exception:
++                                pass
+                         time.sleep(min(0.05, interval_s))
+             with self._lock:
+                 self.stav.bezi = False
+diff --git a/behove_prostredie/orchestrator.py b/behove_prostredie/orchestrator.py
+index 0da11bb..2d7037e 100644
+--- a/behove_prostredie/orchestrator.py
++++ b/behove_prostredie/orchestrator.py
+@@ -93,6 +93,28 @@ class SystemELA:
+         metadata = dict(metadata or {})
+         korelacny = novy_id("corr")
+         poziadavka_id = novy_id("req")
++        idempotency_key = metadata.get("idempotency_key") or metadata.get("uloha_id")
++        if idempotency_key and self.pamat_povolena and getattr(self.pamat, "dlhodoba_stav", "ok") == "ok":
++            try:
++                exist = self.pamat.dlhodoba.vyhladaj(str(idempotency_key), limit=20)
++                for z in exist.zaznamy:
++                    md = dict(getattr(z, "metadata", {}) or {})
++                    if md.get("idempotency_key") == idempotency_key and md.get("typ_zaznamu") == "idempotentny_vysledok":
++                        cached = md.get("vysledok")
++                        if isinstance(cached, dict):
++                            return VysledokSystemu(
++                                identifikator_pozadavky=str(cached.get("identifikator_pozadavky") or poziadavka_id),
++                                stav=str(cached.get("stav") or StavPoziadavky.DOKONCENA.value),
++                                odpoved=str(cached.get("odpoved") or ""),
++                                uspesna=bool(cached.get("uspesna", False)),
++                                kroky=[],
++                                navrh_akcie=None,
++                                vykonana_akcia=bool(cached.get("vykonana_akcia", False)),
++                                kod_chyby=cached.get("kod_chyby"),
++                                metadata={**dict(cached.get("metadata") or {}), "idempotentne_z_cache": True, "idempotency_key": idempotency_key},
++                            )
++            except Exception:
++                pass
+         kroky: list[VysledokKroku] = []
+         t0 = time.monotonic()
+         identifikator_relacie = str(identifikator_relacie or "lokalna").strip() or "lokalna"
+@@ -477,7 +499,7 @@ class SystemELA:
+                     self._nastav_stav_komponentu(komp, "ok", stav)
+ 
+             dlhodoba_stav_final = getattr(self.pamat, "dlhodoba_stav", "ok" if self.pamat_povolena else "vypnuta")
+-            return VysledokSystemu(
++            vysledok = VysledokSystemu(
+                 identifikator_pozadavky=poziadavka_id,
+                 stav=stav,
+                 odpoved=odpoved_text,
+@@ -502,8 +524,28 @@ class SystemELA:
+                     "dlhodoba_pamat_chyba": getattr(self.pamat, "dlhodoba_chyba", None),
+                     "rezim_odpovede": rezim_odpovede,
+                     "plan_poznamky": rozhodnutie_plan.poznamky,
++                    "idempotency_key": idempotency_key,
+                 },
+             )
++            if idempotency_key and self.pamat_povolena and getattr(self.pamat, "dlhodoba_stav", "ok") == "ok":
++                try:
++                    self.pamat.uloz_dlhodobo(
++                        TypPamate.EPIZODICKA.value,
++                        f"Idempotentny vysledok: {idempotency_key}",
++                        {
++                            "typ_zaznamu": "idempotentny_vysledok",
++                            "idempotency_key": str(idempotency_key),
++                            "vysledok": vysledok.ako_slovnik(),
++                            "stav": vysledok.stav,
++                            "uspesna": vysledok.uspesna,
++                        },
++                        "orchestrator",
++                        1.0,
++                        korelacny,
++                    )
++                except Exception:
++                    pass
++            return vysledok
+         except Exception as e:
+             self.logger.chyba(f"Chyba spracovania: {e}", "orchestrator", korelacny)
+             pridaj_krok("chyba", False, chyba=str(e), komponent="pozorovatelnost")
+diff --git a/testy/integracne/test_autonomny_beh.py b/testy/integracne/test_autonomny_beh.py
+index b0466f0..6767f26 100644
+--- a/testy/integracne/test_autonomny_beh.py
++++ b/testy/integracne/test_autonomny_beh.py
+@@ -115,12 +115,173 @@ def test_trvala_fronta_idempotencia_po_restarte():
+         beh2 = AutonomnyBeh(s2, checkpoint_cesta=checkpoint, fronta_cesta=fronta_cesta)
+         stav2 = beh2.spust(max_iteracii=5, obnov_z_checkpointu=True)
+         assert stav2.iteracia >= 2
+-        # uA nemá byť spracovaná duplicitne
+         ids = stav2.dokoncene_ulohy_ids
+         assert ids.count("uA") == 1
+         assert "uB" in ids
+ 
+ 
++def test_fronta_lease_zabrani_duplicitnemu_spracovaniu_dvoma_workermi():
++    with tempfile.TemporaryDirectory() as td:
++        koren = Path(td)
++        checkpoint = koren / "autonomny" / "checkpoint.json"
++        fronta_cesta = koren / "autonomny" / "fronta.json"
++        fronta = TrvalaFrontaUloh(fronta_cesta, default_lease_s=30)
++        for i in range(4):
++            fronta.pridaj(f"uloha {i}", uloha_id=f"u{i}")
++
++        s1 = SystemELA(koren=koren, testovaci_rezim=True)
++        s2 = SystemELA(koren=koren, testovaci_rezim=True)
++        seen = []
++        lock = threading.Lock()
++        orig1 = s1.spracuj_pozadavku
++        orig2 = s2.spracuj_pozadavku
++
++        def w1(obsah, *a, **k):
++            with lock:
++                seen.append(obsah)
++            return orig1(obsah, *a, **k)
++
++        def w2(obsah, *a, **k):
++            with lock:
++                seen.append(obsah)
++            return orig2(obsah, *a, **k)
++
++        s1.spracuj_pozadavku = w1
++        s2.spracuj_pozadavku = w2
++        b1 = AutonomnyBeh(s1, checkpoint_cesta=checkpoint, fronta_cesta=fronta_cesta, worker_id="w1", lease_s=30)
++        b2 = AutonomnyBeh(s2, checkpoint_cesta=checkpoint, fronta_cesta=fronta_cesta, worker_id="w2", lease_s=30)
++        t1 = threading.Thread(target=lambda: b1.spust(max_iteracii=4))
++        t2 = threading.Thread(target=lambda: b2.spust(max_iteracii=4))
++        t1.start(); t2.start(); t1.join(); t2.join()
++
++        from collections import Counter
++        c = Counter(seen)
++        assert all(v == 1 for v in c.values())
++        stav = TrvalaFrontaUloh(fronta_cesta).stav()
++        assert stav["dokoncene"] == 4
++        assert stav["caka"] == 0
++        assert stav["spracovava_sa"] == 0
++
++
++def test_vyprsany_lease_sa_znovu_rezervuje():
++    with tempfile.TemporaryDirectory() as td:
++        fq = Path(td) / "f.json"
++        f = TrvalaFrontaUloh(fq, default_lease_s=1)
++        f.pridaj("u1", uloha_id="u1")
++        z = f.rezervuj_dalsiu("w1", lease_s=1)
++        assert z is not None
++        data = json.loads(fq.read_text(encoding="utf-8"))
++        data["ulohy"][0]["lease_do"] = "2000-01-01T00:00:00+00:00"
++        fq.write_text(json.dumps(data), encoding="utf-8")
++        z2 = f.rezervuj_dalsiu("w2", lease_s=30)
++        assert z2 is not None
++        assert z2.uloha_id == "u1"
++        assert z2.vlastnik == "w2"
++        assert z2.pokusov == 2
++
++
++def test_stary_worker_nemoze_potvrdit_po_prebrati_lease():
++    with tempfile.TemporaryDirectory() as td:
++        fq = Path(td) / "f.json"
++        f = TrvalaFrontaUloh(fq, default_lease_s=1)
++        f.pridaj("u1", uloha_id="u1")
++        z1 = f.rezervuj_dalsiu("w1", lease_s=1)
++        assert z1 is not None
++        data = json.loads(fq.read_text(encoding="utf-8"))
++        data["ulohy"][0]["lease_do"] = "2000-01-01T00:00:00+00:00"
++        fq.write_text(json.dumps(data), encoding="utf-8")
++        z2 = f.rezervuj_dalsiu("w2", lease_s=30)
++        assert z2 is not None
++        ok_stary = f.potvrd("u1", vlastnik="w1", lease_token=z1.lease_token, vysledok={"x": 1})
++        assert ok_stary is False
++        ok_novy = f.potvrd("u1", vlastnik="w2", lease_token=z2.lease_token, vysledok={"x": 2})
++        assert ok_novy is True
++        stav = TrvalaFrontaUloh(fq).stav()
++        assert stav["dokoncene"] == 1
++
++
++def test_idempotency_key_zabrani_duplicitnemu_cache_efektu():
++    with tempfile.TemporaryDirectory() as td:
++        koren = Path(td)
++        fronta_cesta = koren / "autonomny" / "fronta.json"
++        checkpoint = koren / "autonomny" / "checkpoint.json"
++        f = TrvalaFrontaUloh(fronta_cesta, default_lease_s=1)
++        f.pridaj("u1", uloha_id="u1")
++
++        s1 = SystemELA(koren=koren, testovaci_rezim=True)
++        calls = {"n": 0}
++        orig = s1.spracuj_pozadavku
++
++        def side_effect(*a, **k):
++            calls["n"] += 1
++            r = orig(*a, **k)
++            if calls["n"] == 1:
++                raise RuntimeError("crash before ack")
++            return r
++
++        s1.spracuj_pozadavku = side_effect
++        b1 = AutonomnyBeh(s1, checkpoint_cesta=checkpoint, fronta_cesta=fronta_cesta, worker_id="w1", lease_s=1)
++        try:
++            b1.spust(max_iteracii=1)
++        except Exception:
++            pass
++
++        data = json.loads(fronta_cesta.read_text(encoding="utf-8"))
++        data["ulohy"][0]["lease_do"] = "2000-01-01T00:00:00+00:00"
++        data["ulohy"][0]["stav"] = "caka"
++        data["ulohy"][0]["vlastnik"] = None
++        data["ulohy"][0]["lease_token"] = None
++        fronta_cesta.write_text(json.dumps(data), encoding="utf-8")
++
++        s2 = SystemELA(koren=koren, testovaci_rezim=True)
++        calls2 = {"n": 0}
++        orig2 = s2.spracuj_pozadavku
++        s2.spracuj_pozadavku = lambda *a, **k: (calls2.__setitem__("n", calls2["n"] + 1), orig2(*a, **k))[1]
++        b2 = AutonomnyBeh(s2, checkpoint_cesta=checkpoint, fronta_cesta=fronta_cesta, worker_id="w2", lease_s=30)
++        st = b2.spust(max_iteracii=2)
++        assert calls["n"] == 1
++        assert calls2["n"] == 1
++        assert st.posledny_vysledok is not None
++        assert st.posledny_vysledok.get("metadata", {}).get("idempotentne_z_cache") is True
++
++
++def test_vysoka_zataz_viac_workerov_bez_duplicit():
++    with tempfile.TemporaryDirectory() as td:
++        koren = Path(td)
++        checkpoint = koren / "autonomny" / "checkpoint.json"
++        fronta_cesta = koren / "autonomny" / "fronta.json"
++        f = TrvalaFrontaUloh(fronta_cesta, default_lease_s=5)
++        for i in range(20):
++            f.pridaj(f"u{i}", uloha_id=f"u{i}")
++        seen = []
++        lock = threading.Lock()
++
++        def make_worker(wid):
++            s = SystemELA(koren=koren, testovaci_rezim=True)
++            orig = s.spracuj_pozadavku
++
++            def wrapped(obsah, *a, **k):
++                with lock:
++                    seen.append(obsah)
++                return orig(obsah, *a, **k)
++
++            s.spracuj_pozadavku = wrapped
++            return AutonomnyBeh(s, checkpoint_cesta=checkpoint, fronta_cesta=fronta_cesta, worker_id=wid, lease_s=5)
++
++        workers = [make_worker(f"w{i}") for i in range(4)]
++        threads = [threading.Thread(target=lambda b=b: b.spust(max_iteracii=20)) for b in workers]
++        for t in threads:
++            t.start()
++        for t in threads:
++            t.join()
++        from collections import Counter
++        c = Counter(seen)
++        assert all(v == 1 for v in c.values())
++        stav = TrvalaFrontaUloh(fronta_cesta).stav()
++        assert stav["dokoncene"] == 20
++        assert stav["spracovava_sa"] == 0
++
++
+ def test_paralelne_spustenie_nezdvoji_checkpoint_stav():
+     with tempfile.TemporaryDirectory() as td:
+         koren = Path(td)
+diff --git a/ucenie/sprava_poznatkov/spravca.py b/ucenie/sprava_poznatkov/spravca.py
+index aaf3d3c..85bc254 100644
+--- a/ucenie/sprava_poznatkov/spravca.py
++++ b/ucenie/sprava_poznatkov/spravca.py
+@@ -149,14 +149,27 @@ class SpravcaPoznatkov:
+             "dovod": dovod or komentar,
+             "cas": teraz_iso(),
+             "ciel_id": ciel_id or (ciel.identifikator if ciel else None),
++            "idempotency_key": meta.get("idempotency_key"),
+         }
++        idempotency_key = meta.get("idempotency_key")
++        if idempotency_key and ciel is not None:
++            for exist in list((ciel.metadata or {}).get("spatne_vazby") or []):
++                if isinstance(exist, dict) and exist.get("idempotency_key") == idempotency_key:
++                    return VysledokUcenia(True, "Spätná väzba už bola spracovaná.", poznatok_id=ciel.identifikator, spatna_vazba_id=exist.get("id"), metadata={"duplicitna": True, "idempotency_key": idempotency_key})
+ 
+         # Ak cieľ neexistuje, vytvor nový poznatok/hypotézu z kontextu (bez mazania existujúcich)
+         if ciel is None:
++            # idempotencia aj pre novovytvorený poznatok bez ciel_id
++            if idempotency_key and kontext:
++                kandidati = self.pamat.vyhladaj_dlhodobo(kontext[:80], limit=10)
++                for k in kandidati:
++                    for exist in list((k.metadata or {}).get("spatne_vazby") or []):
++                        if isinstance(exist, dict) and exist.get("idempotency_key") == idempotency_key:
++                            return VysledokUcenia(True, "Spätná väzba už bola spracovaná.", poznatok_id=k.identifikator, spatna_vazba_id=exist.get("id"), metadata={"duplicitna": True, "idempotency_key": idempotency_key})
+             obsah = f"Poznatok zo spätnej väzby: {kontext or komentar or 'bez kontextu'}"[:500]
+             novy_meta = {
+                 "stav_poznatku": "potvrdene" if h in ("pozitivne", "positive", "kladne") else ("spochybnene" if h in ("negativne", "negative", "zaporne") else "hypoteza"),
+-                "historia_zmien": [{"cas": teraz_iso(), "typ": "vytvorenie", "hodnotenie": h, "dovod": dovod or komentar}],
++                "historia_zmien": [{"cas": teraz_iso(), "typ": "vytvorenie", "hodnotenie": h, "dovod": dovod or komentar, "idempotency_key": idempotency_key}],
+                 "spatne_vazby": [zaznam_fb],
+                 "potvrdenia": 1 if h in ("pozitivne", "positive", "kladne") else 0,
+                 "spochybnenia": 1 if h in ("negativne", "negative", "zaporne") else 0,
