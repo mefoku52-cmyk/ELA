@@ -93,6 +93,28 @@ class SystemELA:
         metadata = dict(metadata or {})
         korelacny = novy_id("corr")
         poziadavka_id = novy_id("req")
+        idempotency_key = metadata.get("idempotency_key") or metadata.get("uloha_id")
+        if idempotency_key and self.pamat_povolena and getattr(self.pamat, "dlhodoba_stav", "ok") == "ok":
+            try:
+                exist = self.pamat.dlhodoba.vyhladaj(str(idempotency_key), limit=20)
+                for z in exist.zaznamy:
+                    md = dict(getattr(z, "metadata", {}) or {})
+                    if md.get("idempotency_key") == idempotency_key and md.get("typ_zaznamu") == "idempotentny_vysledok":
+                        cached = md.get("vysledok")
+                        if isinstance(cached, dict):
+                            return VysledokSystemu(
+                                identifikator_pozadavky=str(cached.get("identifikator_pozadavky") or poziadavka_id),
+                                stav=str(cached.get("stav") or StavPoziadavky.DOKONCENA.value),
+                                odpoved=str(cached.get("odpoved") or ""),
+                                uspesna=bool(cached.get("uspesna", False)),
+                                kroky=[],
+                                navrh_akcie=None,
+                                vykonana_akcia=bool(cached.get("vykonana_akcia", False)),
+                                kod_chyby=cached.get("kod_chyby"),
+                                metadata={**dict(cached.get("metadata") or {}), "idempotentne_z_cache": True, "idempotency_key": idempotency_key},
+                            )
+            except Exception:
+                pass
         kroky: list[VysledokKroku] = []
         t0 = time.monotonic()
         identifikator_relacie = str(identifikator_relacie or "lokalna").strip() or "lokalna"
@@ -477,7 +499,7 @@ class SystemELA:
                     self._nastav_stav_komponentu(komp, "ok", stav)
 
             dlhodoba_stav_final = getattr(self.pamat, "dlhodoba_stav", "ok" if self.pamat_povolena else "vypnuta")
-            return VysledokSystemu(
+            vysledok = VysledokSystemu(
                 identifikator_pozadavky=poziadavka_id,
                 stav=stav,
                 odpoved=odpoved_text,
@@ -502,8 +524,28 @@ class SystemELA:
                     "dlhodoba_pamat_chyba": getattr(self.pamat, "dlhodoba_chyba", None),
                     "rezim_odpovede": rezim_odpovede,
                     "plan_poznamky": rozhodnutie_plan.poznamky,
+                    "idempotency_key": idempotency_key,
                 },
             )
+            if idempotency_key and self.pamat_povolena and getattr(self.pamat, "dlhodoba_stav", "ok") == "ok":
+                try:
+                    self.pamat.uloz_dlhodobo(
+                        TypPamate.EPIZODICKA.value,
+                        f"Idempotentny vysledok: {idempotency_key}",
+                        {
+                            "typ_zaznamu": "idempotentny_vysledok",
+                            "idempotency_key": str(idempotency_key),
+                            "vysledok": vysledok.ako_slovnik(),
+                            "stav": vysledok.stav,
+                            "uspesna": vysledok.uspesna,
+                        },
+                        "orchestrator",
+                        1.0,
+                        korelacny,
+                    )
+                except Exception:
+                    pass
+            return vysledok
         except Exception as e:
             self.logger.chyba(f"Chyba spracovania: {e}", "orchestrator", korelacny)
             pridaj_krok("chyba", False, chyba=str(e), komponent="pozorovatelnost")

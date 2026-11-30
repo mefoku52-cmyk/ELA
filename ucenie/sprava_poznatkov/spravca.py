@@ -149,14 +149,27 @@ class SpravcaPoznatkov:
             "dovod": dovod or komentar,
             "cas": teraz_iso(),
             "ciel_id": ciel_id or (ciel.identifikator if ciel else None),
+            "idempotency_key": meta.get("idempotency_key"),
         }
+        idempotency_key = meta.get("idempotency_key")
+        if idempotency_key and ciel is not None:
+            for exist in list((ciel.metadata or {}).get("spatne_vazby") or []):
+                if isinstance(exist, dict) and exist.get("idempotency_key") == idempotency_key:
+                    return VysledokUcenia(True, "Spätná väzba už bola spracovaná.", poznatok_id=ciel.identifikator, spatna_vazba_id=exist.get("id"), metadata={"duplicitna": True, "idempotency_key": idempotency_key})
 
         # Ak cieľ neexistuje, vytvor nový poznatok/hypotézu z kontextu (bez mazania existujúcich)
         if ciel is None:
+            # idempotencia aj pre novovytvorený poznatok bez ciel_id
+            if idempotency_key and kontext:
+                kandidati = self.pamat.vyhladaj_dlhodobo(kontext[:80], limit=10)
+                for k in kandidati:
+                    for exist in list((k.metadata or {}).get("spatne_vazby") or []):
+                        if isinstance(exist, dict) and exist.get("idempotency_key") == idempotency_key:
+                            return VysledokUcenia(True, "Spätná väzba už bola spracovaná.", poznatok_id=k.identifikator, spatna_vazba_id=exist.get("id"), metadata={"duplicitna": True, "idempotency_key": idempotency_key})
             obsah = f"Poznatok zo spätnej väzby: {kontext or komentar or 'bez kontextu'}"[:500]
             novy_meta = {
                 "stav_poznatku": "potvrdene" if h in ("pozitivne", "positive", "kladne") else ("spochybnene" if h in ("negativne", "negative", "zaporne") else "hypoteza"),
-                "historia_zmien": [{"cas": teraz_iso(), "typ": "vytvorenie", "hodnotenie": h, "dovod": dovod or komentar}],
+                "historia_zmien": [{"cas": teraz_iso(), "typ": "vytvorenie", "hodnotenie": h, "dovod": dovod or komentar, "idempotency_key": idempotency_key}],
                 "spatne_vazby": [zaznam_fb],
                 "potvrdenia": 1 if h in ("pozitivne", "positive", "kladne") else 0,
                 "spochybnenia": 1 if h in ("negativne", "negative", "zaporne") else 0,
