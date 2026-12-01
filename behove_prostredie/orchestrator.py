@@ -545,6 +545,52 @@ class SystemELA:
                     )
                 except Exception:
                     pass
+
+            # 8b. Jazyková vrstva AIChat (po úplnom spracovaní ELA)
+            # AIChat recibiruje EXCLUSIVENE hotový výsledok ELA (odpoved_text)
+            # AIChat nemá prístup k pôvodnému vstupu, kognícii, metakognícii,
+            # pamäti, rozhodovaniu ani rozhodovacím mechanismom ELA.
+            # AIChat môže len jazyčneformulovať výsledok ELA pre používateľa.
+            ai_vystup_text = None
+            try:
+                # AIChat je voliteľný - gating podla oboch podmienok
+                externy_cfg = self.konfiguracia.externy_model
+                ai_povolené = bool(externy_cfg and externy_cfg.povoleny)
+                if not ai_povolené:
+                    raise ValueError("AIChat je vypnutý v konfigurácii")
+                from adaptery.aichat.adapter import AIChatAdapter
+                from adaptery.model_externy.rozhranie import PoziadavkaNaModel
+                ai_adapter = AIChatAdapter(
+                    povolene=True,
+                    base_url=str(getattr(externy_cfg, "base_url", "http://127.0.0.1:8000/v1")),
+                    model=str(getattr(externy_cfg, "model", "default")),
+                    timeout_s=float(getattr(externy_cfg, "timeout_s", 15.0)),
+                    max_vystup_znakov=2000,
+                )
+                ai_poziadavka = PoziadavkaNaModel(
+                    prompt=odpoved_text,
+                    kontext={"typ_vstupu": "výsledok_ela"},
+                    timeout_s=float(getattr(externy_cfg, "timeout_s", 15.0)),
+                )
+                ai_vysledok = ai_adapter.odosli(ai_poziadavka)
+                if ai_vysledok.uspesna and ai_vysledok.obsah:
+                    # AIChat úspešne formuloval výsledok
+                    # Uložíme do metadata pre pozorovateľnosť
+                    ai_vystup_text = ai_vysledok.obsah
+                # Ak AIChat nevratí usable obsah, zostávame pri ELA výsledku
+            except Exception:
+                # Pri akéhokoľvek zlyhaní AIChat (zlyhanie, časový limit,
+                # neplatná odpoveď, chýbajúci API kľúč) použijeme pôvodný ELA výsledok
+                ai_vystup_text = None
+
+            # AIChat výsledek sa používa iba na pozorovateľnosť a voliteľné zobrazenie
+            # Ak AIChat vráti obsah, uložíme ho do metadata
+            # Ak AIChat nevratí obsah alebo je vypnutý, metadata zostane None
+            if ai_vystup_text is not None:
+                vysledok.metadata["ai_vystup"] = ai_vystup_text
+            # Ak AIChat nevrátil obsah, metadata neupresňujeme (ostáva bez tejto veličiny
+            # alebo s predchádzajúcou hodnotou)
+
             return vysledok
         except Exception as e:
             self.logger.chyba(f"Chyba spracovania: {e}", "orchestrator", korelacny)

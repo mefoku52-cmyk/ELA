@@ -50,7 +50,13 @@ def zobraz_vysledok(v):
                 print(f"    Chyba: {chyba}")
 
     hlavicka("ODPOVEĎ ELA")
-    print(getattr(v, "odpoved", "(ELA nevrátila textovú odpoveď)"))
+    # Privolené AIChat prezentovanie podľa konfigurácie
+    ai_vystup = getattr(v, "metadata", {}).get("ai_vystup")
+    odpoved = getattr(v, "odpoved", "")
+    if ai_vystup is not None and ai_vystup.strip():
+        print(ai_vystup)
+    else:
+        print(odpoved)
 
     hlavicka("ĎALŠIE INFORMÁCIE")
     print("Vykonaná akcia:", getattr(v, "vykonana_akcia", False))
