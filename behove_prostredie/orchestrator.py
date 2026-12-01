@@ -32,6 +32,7 @@ from jadro.opakovane_spracovanie.slucka import OpakovaneSpracovanie
 from jadro.model_seba.model_seba import ModelSeba
 from jadro.hypoteza.hypotety import HypotetickyModul, CielovaFunkcia
 from jadro.pozornost.pozornost import MechanizmusPozornosti, PolozkaPozornosti
+from behove_prostredie.idempotency import IdempotencyCriticalError, IdempotencyJournal
 
 
 @dataclass
@@ -87,34 +88,74 @@ class SystemELA:
 
     def spracuj_pozadavku(self, obsah: str, identifikator_relacie: str = "lokalna", typ_vstupu: str = "text", metadata: dict[str, Any] | None = None, schvalene: bool = False, navrhni_zapis: bool = False) -> VysledokSystemu:
         with self._lock:
-            return self._spracuj_pozadavku_internal(obsah, identifikator_relacie, typ_vstupu, metadata, schvalene, navrhni_zapis)
+            meta = dict(metadata or {})
+            raw_key = meta.get("idempotency_key") or meta.get("uloha_id")
+            if raw_key is None or not str(raw_key).strip():
+                return self._spracuj_pozadavku_internal(obsah, identifikator_relacie, typ_vstupu, meta, schvalene, navrhni_zapis)
+
+            key = str(raw_key)
+            store_name = "idempotency_test" if self.testovaci_rezim else "idempotency"
+            journal = IdempotencyJournal(self.koren / "ulozisko" / "data" / store_name)
+            owner = novy_id("idem")
+            # The per-key OS lock spans lookup, all effects, and verified completion.
+            # It serializes separate SystemELA instances/processes, not only this RLock.
+            with journal.zamkni(key):
+                record = journal.nacitaj(key)
+                # Migrate results written by the previous memory-backed cache before
+                # allowing a new execution for that key. The lookup is exact and scans
+                # metadata, not a bounded text-search result set.
+                if record is None and self.pamat_povolena and getattr(self.pamat, "dlhodoba_stav", "ok") == "ok":
+                    try:
+                        legacy = self.pamat.dlhodoba.vyhladaj_idempotentny_vysledok(key)
+                    except Exception as exc:
+                        raise IdempotencyCriticalError(
+                            f"Legacy idempotency lookup zlyhal; spracovanie je zablokované: {exc}"
+                        ) from exc
+                    if legacy is not None:
+                        legacy_result = dict(legacy.metadata or {}).get("vysledok")
+                        if not isinstance(legacy_result, dict):
+                            raise IdempotencyCriticalError("Legacy idempotency záznam nemá platný výsledok.")
+                        journal.importuj_dokonceny(key, "legacy-cache", legacy_result)
+                        record = journal.nacitaj(key)
+                if record and record.get("state") == "completed":
+                    cached = record.get("result")
+                    if not isinstance(cached, dict):
+                        raise IdempotencyCriticalError("Dokončený idempotency záznam nemá platný výsledok.")
+                    return VysledokSystemu(
+                        identifikator_pozadavky=str(cached.get("identifikator_pozadavky") or novy_id("req")),
+                        stav=str(cached.get("stav") or StavPoziadavky.DOKONCENA.value),
+                        odpoved=str(cached.get("odpoved") or ""),
+                        uspesna=bool(cached.get("uspesna", False)),
+                        kroky=[],
+                        navrh_akcie=None,
+                        vykonana_akcia=bool(cached.get("vykonana_akcia", False)),
+                        kod_chyby=cached.get("kod_chyby"),
+                        metadata={**dict(cached.get("metadata") or {}), "idempotentne_z_cache": True, "idempotency_key": key},
+                    )
+                if record:
+                    raise IdempotencyCriticalError(
+                        "Idempotency key zostal po predchádzajúcom prerušení v neurčitom stave; opakovanie je zablokované."
+                    )
+
+                journal.rezervuj(key, owner)
+                try:
+                    result = self._spracuj_pozadavku_internal(
+                        obsah, identifikator_relacie, typ_vstupu, meta, schvalene, navrhni_zapis
+                    )
+                    journal.dokonc(key, owner, result.ako_slovnik())
+                except IdempotencyCriticalError:
+                    raise
+                except Exception as exc:
+                    raise IdempotencyCriticalError(
+                        f"Kritická chyba idempotencie; výsledok sa nesmie bezpečne zopakovať: {exc}"
+                    ) from exc
+                return result
 
     def _spracuj_pozadavku_internal(self, obsah: str, identifikator_relacie: str = "lokalna", typ_vstupu: str = "text", metadata: dict[str, Any] | None = None, schvalene: bool = False, navrhni_zapis: bool = False) -> VysledokSystemu:
         metadata = dict(metadata or {})
         korelacny = novy_id("corr")
         poziadavka_id = novy_id("req")
         idempotency_key = metadata.get("idempotency_key") or metadata.get("uloha_id")
-        if idempotency_key and self.pamat_povolena and getattr(self.pamat, "dlhodoba_stav", "ok") == "ok":
-            try:
-                exist = self.pamat.dlhodoba.vyhladaj(str(idempotency_key), limit=20)
-                for z in exist.zaznamy:
-                    md = dict(getattr(z, "metadata", {}) or {})
-                    if md.get("idempotency_key") == idempotency_key and md.get("typ_zaznamu") == "idempotentny_vysledok":
-                        cached = md.get("vysledok")
-                        if isinstance(cached, dict):
-                            return VysledokSystemu(
-                                identifikator_pozadavky=str(cached.get("identifikator_pozadavky") or poziadavka_id),
-                                stav=str(cached.get("stav") or StavPoziadavky.DOKONCENA.value),
-                                odpoved=str(cached.get("odpoved") or ""),
-                                uspesna=bool(cached.get("uspesna", False)),
-                                kroky=[],
-                                navrh_akcie=None,
-                                vykonana_akcia=bool(cached.get("vykonana_akcia", False)),
-                                kod_chyby=cached.get("kod_chyby"),
-                                metadata={**dict(cached.get("metadata") or {}), "idempotentne_z_cache": True, "idempotency_key": idempotency_key},
-                            )
-            except Exception:
-                pass
         kroky: list[VysledokKroku] = []
         t0 = time.monotonic()
         identifikator_relacie = str(identifikator_relacie or "lokalna").strip() or "lokalna"
@@ -529,6 +570,8 @@ class SystemELA:
             )
             if idempotency_key and self.pamat_povolena and getattr(self.pamat, "dlhodoba_stav", "ok") == "ok":
                 try:
+                    # Compatibility mirror for existing diagnostics; the verified journal
+                    # above is the safety-critical source of truth.
                     self.pamat.uloz_dlhodobo(
                         TypPamate.EPIZODICKA.value,
                         f"Idempotentny vysledok: {idempotency_key}",

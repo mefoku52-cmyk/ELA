@@ -10,33 +10,35 @@ from behove_prostredie.autonomny_beh import AutonomnyBeh
 
 
 class TestBezpecnostneInvarianty(unittest.TestCase):
+    _repo = Path(__file__).resolve().parents[2]
+
     def _priprav_koren(self, td: str) -> Path:
         koren = Path(td)
         (koren / "konfiguracia").mkdir(parents=True, exist_ok=True)
-        shutil.copy(Path("/data/data/com.termux/files/home/ELA-AV0.1/konfiguracia/vychodzie_hodnoty.toml"), koren / "konfiguracia/vychodzie_hodnoty.toml")
+        shutil.copy(self._repo / "konfiguracia" / "vychodzie_hodnoty.toml", koren / "konfiguracia/vychodzie_hodnoty.toml")
         (koren / "ulozisko" / "data").mkdir(parents=True, exist_ok=True)
         return koren
 
     def test_konfiguracia_predvolene_bezpecnostne_hodnoty(self):
-        cfg = nacitaj_konfiguraciu(Path("/data/data/com.termux/files/home/ELA-AV0.1"))
+        cfg = nacitaj_konfiguraciu(self._repo)
         self.assertFalse(cfg.bezpecnost.externe_modely)
         self.assertFalse(cfg.bezpecnost.hardverove_akcie)
         self.assertTrue(cfg.bezpecnost.vyzadovat_schvalenie_akcie)
 
     def test_zapis_zamietnuty_aj_pri_schvaleni(self):
-        cfg = nacitaj_konfiguraciu(Path("/data/data/com.termux/files/home/ELA-AV0.1"))
+        cfg = nacitaj_konfiguraciu(self._repo)
         rt = BezpecnostnyRuntime(cfg)
         v = rt.skontroluj_akciu("zapis", schvalene=True)
         self.assertFalse(v.povolene)
 
     def test_hardver_a_externy_model_zamietnute(self):
-        cfg = nacitaj_konfiguraciu(Path("/data/data/com.termux/files/home/ELA-AV0.1"))
+        cfg = nacitaj_konfiguraciu(self._repo)
         rt = BezpecnostnyRuntime(cfg)
         self.assertFalse(rt.skontroluj_akciu("hardver", schvalene=True).povolene)
         self.assertFalse(rt.skontroluj_akciu("externy_model", schvalene=True).povolene)
 
     def test_citanie_zamietnute_pri_nudzovom_zastaveni(self):
-        cfg = nacitaj_konfiguraciu(Path("/data/data/com.termux/files/home/ELA-AV0.1"))
+        cfg = nacitaj_konfiguraciu(self._repo)
         rt = BezpecnostnyRuntime(cfg)
         rt.aktivuj_nudzove_zastavenie("test")
         self.assertFalse(rt.skontroluj_akciu("citanie").povolene)

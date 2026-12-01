@@ -14,7 +14,8 @@ from jadro.rozhodovanie.rozhodovac import RozhodovaciMechanizmus as RozhodovaciM
 def _koren(td: str) -> Path:
     koren = Path(td)
     (koren / "konfiguracia").mkdir(parents=True, exist_ok=True)
-    shutil.copy(Path("/data/data/com.termux/files/home/ELA-AV0.1/konfiguracia/vychodzie_hodnoty.toml"), koren / "konfiguracia/vychodzie_hodnoty.toml")
+    zdroj = Path(__file__).resolve().parents[2] / "konfiguracia" / "vychodzie_hodnoty.toml"
+    shutil.copy(zdroj, koren / "konfiguracia/vychodzie_hodnoty.toml")
     (koren / "ulozisko" / "data").mkdir(parents=True, exist_ok=True)
     return koren
 

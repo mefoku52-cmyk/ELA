@@ -322,6 +322,22 @@ class DlhodobaPamatRepo:
 
         return self._ulozisko.uprav_atomicky(mut)
 
+    def vyhladaj_idempotentny_vysledok(self, idempotency_key: str) -> ZaznamPamate | None:
+        """Presne vyhľadá starý idempotency záznam bez textového limitu."""
+        with self._ulozisko.uzamknute():
+            data = self._ulozisko._nacitaj_zo_suboru_bez_locku()
+            for raw in data.get("zaznamy", {}).values():
+                if not isinstance(raw, dict) or not bool(raw.get("aktivny", True)):
+                    continue
+                metadata = raw.get("metadata") or {}
+                if (
+                    isinstance(metadata, dict)
+                    and metadata.get("typ_zaznamu") == "idempotentny_vysledok"
+                    and str(metadata.get("idempotency_key")) == str(idempotency_key)
+                ):
+                    return self._ako_zaznam(raw)
+        return None
+
     def nacitaj(self, identifikator: str) -> ZaznamPamate | None:
         with self._ulozisko.uzamknute():
             data = self._ulozisko._nacitaj_zo_suboru_bez_locku()

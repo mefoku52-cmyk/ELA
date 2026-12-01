@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from jadro.spolocne.kontrakty import novy_id, teraz_iso
+from behove_prostredie.idempotency import IdempotencyCriticalError
 
 
 def _fsync_dir(path: Path) -> None:
@@ -323,6 +324,13 @@ class TrvalaFrontaUloh:
                             pass
                         elif lease_token is not None and raw.get("lease_token") != lease_token:
                             pass
+                        elif (vlastnik is not None or lease_token is not None) and (
+                            _parse_iso(raw.get("lease_do")) is None
+                            or _parse_iso(raw.get("lease_do")) <= datetime.now(timezone.utc)
+                        ):
+                            # A worker whose lease has expired cannot acknowledge, even
+                            # if nobody has reclaimed the task yet.
+                            pass
                         else:
                             raw["stav"] = "dokoncena"
                             raw["aktualizovane"] = teraz_iso()
@@ -614,6 +622,7 @@ class AutonomnyBeh:
                         fronta.vrat_do_fronty(uloha_id, chyba="zastavene_pred_spracovanim", vlastnik=self.worker_id, lease_token=zaznam.lease_token)
                     break
                 try:
+                    ack_attempted = False
                     vys = self.system.spracuj_pozadavku(
                         obsah,
                         identifikator_relacie=identifikator_relacie,
@@ -626,13 +635,20 @@ class AutonomnyBeh:
                         self.stav.iteracia = i
                         self.stav.posledny_vysledok = posledny
                         self.stav.posledna_uloha_id = uloha_id
-                        if uloha_id:
+                    if fronta is not None and uloha_id and 'zaznam' in locals() and zaznam is not None:
+                        ack_attempted = True
+                        ack_ok = fronta.potvrd(uloha_id, vlastnik=self.worker_id, lease_token=zaznam.lease_token, vysledok=posledny)
+                        if not ack_ok:
+                            raise RuntimeError("ACK odmietnutý: úloha už nepatrí tomuto workeru alebo lease vypršal.")
+                    # Queue ACK is the durable source of truth. Persist completion in
+                    # the worker checkpoint only after it succeeds; a crash between
+                    # ACK and checkpoint is recovered from the queue's completed IDs.
+                    if uloha_id:
+                        with self._lock:
                             ids = set(self.stav.dokoncene_ulohy_ids or [])
                             ids.add(uloha_id)
                             self.stav.dokoncene_ulohy_ids = sorted(ids)
                     self._uloz_checkpoint()
-                    if fronta is not None and uloha_id and 'zaznam' in locals() and zaznam is not None:
-                        fronta.potvrd(uloha_id, vlastnik=self.worker_id, lease_token=zaznam.lease_token, vysledok=posledny)
                     if hasattr(self.system, "pridaj_spatnu_vazbu"):
                         hodnotenie = "pozitivne" if posledny.get("uspesna") else "negativne"
                         ciel_id = (posledny.get("metadata") or {}).get("poznatok_id")
@@ -644,8 +660,20 @@ class AutonomnyBeh:
                             dovod="autonomny_cyklus",
                             metadata={"beh_id": self.stav.beh_id, "iteracia": i, "uloha_id": uloha_id},
                         )
-                except Exception as e:
+                except IdempotencyCriticalError as e:
+                    # Do not acknowledge or automatically retry an operation whose
+                    # side-effect outcome cannot be proven safe. Mark terminal failure
+                    # only while this worker still owns the lease.
                     if fronta is not None and uloha_id and 'zaznam' in locals() and zaznam is not None:
+                        fronta.zlyhala(
+                            uloha_id,
+                            chyba=f"kriticka_idempotencia: {e}",
+                            vlastnik=self.worker_id,
+                            lease_token=zaznam.lease_token,
+                        )
+                    raise
+                except Exception as e:
+                    if not locals().get("ack_attempted", False) and fronta is not None and uloha_id and 'zaznam' in locals() and zaznam is not None:
                         fronta.vrat_do_fronty(uloha_id, chyba=str(e), vlastnik=self.worker_id, lease_token=zaznam.lease_token)
                     raise
                 if fronta is not None and 'zaznam' in locals() and zaznam is not None and uloha_id:
