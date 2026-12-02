@@ -18,7 +18,7 @@ from jadro.rozhodovanie.rozhodovac import RozhodovaciMechanizmus
 from pamat.sprava.spravca import SpravcaPamate
 from pamat.rozhranie.modely import TypPamate
 from bezpecnost.runtime.kontrola import BezpecnostnyRuntime
-from behove_prostredie.executor.executor import Executor, StavAkcie
+from behove_prostredie.executor.executor import Executor, StavAkcie, ma_platny_vysledok_citania
 from behove_prostredie.zivotny_cyklus.spravca import SpravcaZivotnehoCyklu
 from pozorovatelnost.zaznamy.logger import StrukturovanyLogger
 from pozorovatelnost.metryky.metriky import ZberacMetrik
@@ -479,9 +479,9 @@ class SystemELA:
                 vys_akcie = self.executor.vykonaj(navrh, schvalene=schvalene)
                 vykonana = vys_akcie.stav == StavAkcie.USPESNA.value
                 vystup_akcie = vys_akcie.vystup
-                if navrh.typ_akcie == "citanie" and isinstance(vystup_akcie, dict) and "obsah" in vystup_akcie and vystup_akcie.get("obsah") is None:
+                if navrh.typ_akcie == "citanie" and not ma_platny_vysledok_citania(vystup_akcie):
                     vykonana = False
-                pridaj_krok("vykonanie", vykonana, {"stav": vys_akcie.stav if vykonana else "chyba", "sprava": vys_akcie.sprava if vykonana else "Výsledok čítania neobsahuje obsah.", "vystup": vystup_akcie}, chyba=None if vykonana else "VYKONANIE_NEUSPESNE", komponent="executor")
+                pridaj_krok("vykonanie", vykonana, {"stav": vys_akcie.stav if vykonana else "chyba", "sprava": vys_akcie.sprava if vykonana else "Čítanie nemá overiteľný textový obsah a neprázdny zdroj.", "vystup": vystup_akcie}, chyba=None if vykonana else "VYKONANIE_NEUSPESNE", komponent="executor")
             else:
                 pridaj_krok("vykonanie", False, {"stav": "zamietnuta", "dovod": kontrola.dovod}, chyba=kontrola.dovod, komponent="executor")
 
@@ -631,7 +631,11 @@ class SystemELA:
             try:
                 # AIChat je voliteľný - gating podla oboch podmienok
                 externy_cfg = self.konfiguracia.externy_model
-                ai_povolené = bool(externy_cfg and externy_cfg.povoleny)
+                ai_povolené = bool(
+                    externy_cfg
+                    and externy_cfg.povoleny
+                    and self.konfiguracia.bezpecnost.externe_modely
+                )
                 if not ai_povolené:
                     raise ValueError("AIChat je vypnutý v konfigurácii")
                 from adaptery.aichat.adapter import AIChatAdapter

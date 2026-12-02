@@ -46,10 +46,29 @@ class TestBezpecnostRuntime(unittest.TestCase):
         self.assertEqual(vys.stav, StavAkcie.ZAMIETNUTA.value)
         self.assertEqual(len(ex.historia), 1)
 
-    def test_executor_citanie_ok(self):
+    def test_executor_citanie_dodaneho_vstupu_ma_vysledok_a_zdroj(self):
+        ex = Executor(self.rt)
+        navrh = NavrhAkcie(novy_id("a"), "citanie", {"obsah": "pôvodný vstup"}, "test")
+        vys = ex.vykonaj(navrh)
+        self.assertEqual(vys.stav, StavAkcie.USPESNA.value)
+        self.assertEqual(vys.vystup.get("obsah"), "pôvodný vstup")
+        self.assertEqual(vys.vystup.get("zdroj"), "vstup_pouzivatela")
+
+    def test_executor_citanie_bez_dodaneho_obsahu_neuspeje(self):
         ex = Executor(self.rt)
         navrh = NavrhAkcie(novy_id("a"), "citanie", {"x": 1}, "test")
         vys = ex.vykonaj(navrh)
+        self.assertEqual(vys.stav, StavAkcie.CHYBA.value)
+        self.assertIsNone(vys.vystup.get("obsah"))
+        self.assertIsNone(vys.vystup.get("zdroj"))
+
+    def test_executor_citanie_uspeje_len_s_obsahom_a_zdrojom(self):
+        ex = Executor(self.rt)
+        navrh = NavrhAkcie(novy_id("a"), "citanie", {"x": 1}, "test")
+        vys = ex.vykonaj(
+            navrh,
+            handler=lambda _: {"obsah": "text", "zdroj": "subor:test.txt"},
+        )
         self.assertEqual(vys.stav, StavAkcie.USPESNA.value)
 
 

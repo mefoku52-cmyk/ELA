@@ -12,6 +12,15 @@ from jadro.spolocne.udalosti import SberacUdalosti
 from bezpecnost.runtime.kontrola import BezpecnostnyRuntime
 
 
+def ma_platny_vysledok_citania(vystup: Any) -> bool:
+    """Čítanie je úspešné len s textovým obsahom a neprázdnym zdrojom."""
+    if not isinstance(vystup, dict):
+        return False
+    obsah = vystup.get("obsah")
+    zdroj = vystup.get("zdroj")
+    return isinstance(obsah, str) and isinstance(zdroj, str) and bool(zdroj.strip())
+
+
 class StavAkcie(str, Enum):
     USPESNA = "uspesna"
     CHYBA = "chyba"
@@ -70,8 +79,16 @@ class Executor:
                 vystup = self._predvoleny_handler(navrh)
             if timeout_s is not None and (time.monotonic() - start) > timeout_s:
                 raise TimeoutError("Prekročený časový limit vykonania.")
-            vys = VysledokAkcie(novy_id("exec"), navrh.identifikator, StavAkcie.USPESNA.value, "Akcia vykonaná (bezpečný režim).", vystup, audit_id=kontrola.audit_id)
-            self.udalosti.zapis("executor.uspech", "executor", navrh_id=navrh.identifikator)
+            if navrh.typ_akcie == "citanie" and not ma_platny_vysledok_citania(vystup):
+                vys = VysledokAkcie(
+                    novy_id("exec"), navrh.identifikator, StavAkcie.CHYBA.value,
+                    "Čítanie nemá overiteľný textový obsah a neprázdny zdroj.",
+                    vystup, audit_id=kontrola.audit_id,
+                )
+                self.udalosti.zapis("executor.chyba", "executor", navrh_id=navrh.identifikator, chyba="neplatny_vysledok_citania")
+            else:
+                vys = VysledokAkcie(novy_id("exec"), navrh.identifikator, StavAkcie.USPESNA.value, "Akcia vykonaná (bezpečný režim).", vystup, audit_id=kontrola.audit_id)
+                self.udalosti.zapis("executor.uspech", "executor", navrh_id=navrh.identifikator)
         except TimeoutError as e:
             vys = VysledokAkcie(novy_id("exec"), navrh.identifikator, StavAkcie.TIMEOUT.value, str(e), audit_id=kontrola.audit_id)
             self.udalosti.zapis("executor.timeout", "executor", navrh_id=navrh.identifikator)
@@ -83,9 +100,19 @@ class Executor:
         return vys
 
     def _predvoleny_handler(self, navrh: NavrhAkcie) -> Any:
-        # Dry-run/simulácia – žiadne reálne externé/hardvérové účinky
+        # Bezpečné lokálne spracovanie – žiadne reálne externé/hardvérové účinky
         if navrh.typ_akcie == "citanie":
-            return {"režim": "dry-run", "akcia": "citanie", "stav": "ok", "parametre": dict(navrh.parametre)}
+            obsah_vstupu = navrh.parametre.get("obsah")
+            if not isinstance(obsah_vstupu, str):
+                return {"režim": "lokalny_vstup", "akcia": "citanie", "stav": "neoverene", "obsah": None, "zdroj": None, "parametre": dict(navrh.parametre)}
+            return {
+                "režim": "lokalny_vstup",
+                "akcia": "citanie",
+                "stav": "ok",
+                "obsah": obsah_vstupu,
+                "zdroj": "vstup_pouzivatela",
+                "parametre": dict(navrh.parametre),
+            }
         if navrh.typ_akcie == "zapis":
             return {"režim": "dry-run", "akcia": "zapis", "stav": "simulovane", "parametre": dict(navrh.parametre)}
         return {"režim": "dry-run", "akcia": navrh.typ_akcie, "stav": "simulovane"}
