@@ -27,7 +27,7 @@ class PolozkaPozornosti:
     zdroj: str = "neznamy"
     neistota: float = 0.0
 
-    def __post_validate__(self) -> None:
+    def __post_init__(self) -> None:
         if not 0.0 <= self.priorita <= 1.0:
             raise ValueError("priorita musi byt v intervale 0..1")
         if not 0.0 <= self.neistota <= 1.0:

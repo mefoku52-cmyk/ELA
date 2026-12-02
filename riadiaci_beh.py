@@ -213,17 +213,13 @@ def main() -> int:
         report["cas_konca_unix"] - started, 3
     )
 
-    REPORT.parent.mkdir(parents=True, exist_ok=True)
-    REPORT.write_text(
-        json.dumps(report, ensure_ascii=False, indent=2) + "\n",
-        encoding="utf-8",
-    )
-
     print("\n=== F. ZAVERECNE VYHODNOTENIE ===", flush=True)
     for name, phase in phases.items():
         log(name.upper(), phase.get("stav", "NEOVERENE"))
     log("CELKOVY_STAV", report["stav"])
-    log("REPORT", REPORT.relative_to(ROOT))
+    # Výstup celého protokolu do štandardného výstupu
+    # místo zápisu do súboru – riadiaci shell zachytí Výstup a uloží ho bezpečne.
+    log("PROTOKOL_CELY", json.dumps(report, ensure_ascii=False, indent=2))
     log("ZALOHY", "NEVYTVORENE")
 
     return 0 if all_ok else 1

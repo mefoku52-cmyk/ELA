@@ -25,28 +25,26 @@ def _koren(td: str) -> Path:
 
 
 WORKER_CODE = r'''
-import json, os, sys, time
+import json, os, sys
 from pathlib import Path
 sys.path.insert(0, sys.argv[1])
 from behove_prostredie.autonomny_beh import AutonomnyBeh
 from behove_prostredie.orchestrator import SystemELA
-
-koren = Path(sys.argv[2])
-fronta = Path(sys.argv[3])
-checkpoint = Path(sys.argv[4])
-marker = Path(sys.argv[5])
+koren, fronta, checkpoint, marker = map(Path, sys.argv[2:6])
 worker_id = sys.argv[6]
-sleep_s = float(sys.argv[7])
-
 s = SystemELA(koren=koren, testovaci_rezim=True)
 orig = s.spracuj_pozadavku
-def wrapped(obsah, *a, **k):
-    # side effect marker before returning; simulate crash after effect before ack
-    with marker.open('a', encoding='utf-8') as f:
-        f.write(json.dumps({'worker': worker_id, 'obsah': obsah, 'idempotency': (k.get('metadata') or {}).get('idempotency_key')}) + '\n')
-        f.flush(); os.fsync(f.fileno())
-    time.sleep(sleep_s)
-    return orig(obsah, *a, **k)
+def wrapped(obsah, *args, **kwargs):
+    result = orig(obsah, *args, **kwargs)
+    key = (kwargs.get("metadata") or {}).get("idempotency_key")
+    row = {"worker": worker_id, "idempotency": key,
+           "idempotentne_z_cache": bool(result.metadata.get("idempotentne_z_cache")),
+           "vysledok_id": result.identifikator_pozadavky}
+    with marker.open("a", encoding="utf-8") as f:
+        f.write(json.dumps(row) + "\n"); f.flush(); os.fsync(f.fileno())
+    if worker_id == "w-kill":
+        os._exit(73)
+    return result
 s.spracuj_pozadavku = wrapped
 beh = AutonomnyBeh(s, checkpoint_cesta=checkpoint, fronta_cesta=fronta, worker_id=worker_id, lease_s=1.0)
 beh.spust(max_iteracii=5)
@@ -60,38 +58,79 @@ class TestAutonomnyBehOdolnost(unittest.TestCase):
             fronta = koren / "autonomny" / "fronta.json"
             checkpoint = koren / "autonomny" / "checkpoint.json"
             marker = koren / "marker.jsonl"
-            TrvalaFrontaUloh(fronta, default_lease_s=1).pridaj("uloha-kill", uloha_id="u-kill")
+
+            TrvalaFrontaUloh(fronta, default_lease_s=1).pridaj(
+                "uloha-kill", uloha_id="u-kill"
+            )
+
             repo = str(_REPO)
-            p = subprocess.Popen([sys.executable, "-c", WORKER_CODE, repo, str(koren), str(fronta), str(checkpoint), str(marker), "w-kill", "2.0"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-            for _ in range(100):
-                if marker.exists() and marker.read_text(encoding="utf-8").strip():
-                    break
-                time.sleep(0.05)
-            self.assertTrue(marker.exists(), "worker side effect marker not created")
-            os.kill(p.pid, signal.SIGKILL)
-            p.wait(timeout=10)
 
-            # expire lease to allow recovery
-            data = json.loads(fronta.read_text(encoding="utf-8"))
-            for u in data.get("ulohy", []):
-                if u.get("uloha_id") == "u-kill":
-                    u["lease_do"] = "2000-01-01T00:00:00+00:00"
-            fronta.write_text(json.dumps(data), encoding="utf-8")
+            p1 = subprocess.run(
+                [
+                    sys.executable, "-c", WORKER_CODE,
+                    repo, str(koren), str(fronta), str(checkpoint),
+                    str(marker), "w-kill",
+                ],
+                capture_output=True, text=True, timeout=120,
+            )
 
-            p2 = subprocess.run([sys.executable, "-c", WORKER_CODE, repo, str(koren), str(fronta), str(checkpoint), str(marker), "w-recover", "0.0"], capture_output=True, text=True, timeout=120)
-            self.assertEqual(p2.returncode, 0, p2.stdout + "\n" + p2.stderr)
+            self.assertEqual(p1.returncode, 73, p1.stdout + "\\n" + p1.stderr)
+            self.assertTrue(marker.exists(), "Prvý worker nevytvoril marker.")
+
+            first_lines = [
+                json.loads(line)
+                for line in marker.read_text(encoding="utf-8").splitlines()
+                if line.strip()
+            ]
+            self.assertEqual(len(first_lines), 1)
+            first = first_lines[0]
+
+            self.assertEqual(first["worker"], "w-kill")
+            self.assertEqual(first["idempotency"], "u-kill")
+            self.assertFalse(first["idempotentne_z_cache"])
+            self.assertTrue(first["vysledok_id"])
+
+            # Prvý proces už skončil. Počkáme na prirodzenú expiráciu lease.
+            time.sleep(1.2)
+
+            p2 = subprocess.run(
+                [
+                    sys.executable, "-c", WORKER_CODE,
+                    repo, str(koren), str(fronta), str(checkpoint),
+                    str(marker), "w-recover",
+                ],
+                capture_output=True, text=True, timeout=120,
+            )
+
+            self.assertEqual(p2.returncode, 0, p2.stdout + "\\n" + p2.stderr)
+
+            lines = [
+                json.loads(line)
+                for line in marker.read_text(encoding="utf-8").splitlines()
+                if line.strip()
+            ]
+            self.assertEqual(len(lines), 2)
+
+            recovered = [x for x in lines if x["worker"] == "w-recover"]
+            self.assertEqual(len(recovered), 1)
+            second = recovered[0]
+
+            self.assertEqual(second["idempotency"], "u-kill")
+            self.assertTrue(second["idempotentne_z_cache"])
 
             stav = TrvalaFrontaUloh(fronta).stav()
             self.assertEqual(stav["dokoncene"], 1)
             self.assertEqual(stav["spracovava_sa"], 0)
-            lines = [json.loads(l) for l in marker.read_text(encoding="utf-8").splitlines() if l.strip()]
-            ukill = [l for l in lines if l.get("idempotency") == "u-kill"]
-            # side effect may be observed again at process level, but orchestrator idempotency cache should prevent duplicate semantic result record
+
             s2 = SystemELA(koren=koren, testovaci_rezim=True)
             recs = s2.pamat.dlhodoba.vyhladaj("u-kill", limit=50).zaznamy
-            idem = [r for r in recs if (r.metadata or {}).get("idempotency_key") == "u-kill" and (r.metadata or {}).get("typ_zaznamu") == "idempotentny_vysledok"]
-            self.assertLessEqual(len(idem), 1)
-            self.assertGreaterEqual(len(ukill), 1)
+            idem = [
+                r for r in recs
+                if (r.metadata or {}).get("idempotency_key") == "u-kill"
+                and (r.metadata or {}).get("typ_zaznamu") == "idempotentny_vysledok"
+            ]
+            self.assertEqual(len(idem), 1)
+
 
     def test_lease_expiry_stary_worker_nemoze_potvrdit(self):
         with tempfile.TemporaryDirectory() as td:

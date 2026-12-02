@@ -51,7 +51,7 @@ class RozhodovaciMechanizmus:
         hypotezy = list(kontext.get("hypotezy") or [])
         temporal_spatial = dict(kontext.get("temporal_spatial") or {})
         opakovanie = kontext.get("opakovane_spracovanie") or {}
-        pouzite_skusenosti = list(kontext.get("pouzite_skusenosti") or kontext.get("relevantne_skusenosti") or [])
+        pouzite_skusenosti = list(kontext.get("pouzite_skusenosti") or [])
 
         riziko = "nizke"
         vyzaduje_schvalenie = False

@@ -135,23 +135,46 @@ class KauzálnyModul:
             })
 
     def navrhn_príčinu(self, efektný_uzol: str, kandidáti: list[str]) -> Optional[str]:
-        """Navrhol primárnu príčinu pre daný efektný uzol z kandidátov."""
-        if not kandidáti:
+        """Navrhne primárnu príčinu pre daný efektný uzol iba na základe reálnych kauzálnych hrán."""
+        efekt = (efektný_uzol or "").strip()
+        if not efekt:
             return None
 
         with self._lock:
-            # Výpočet sila príčiny pre každého kandidáta
-            najlepsie_príčina: Optional[str] = None
-            najlepšia_hodnota: float = -1.0
+            zhodne_hrany = [
+                hranka
+                for hranka in self.kauzálny_model.hrany.values()
+                if hranka.cieľ.identifikator == efekt
+                or (hranka.cieľ.popis and hranka.cieľ.popis == efekt)
+            ]
+            if not zhodne_hrany:
+                return None
 
-            for kandidát in kandidáti:
-                sila = 0.5
-                for hranka in self.kauzálny_model.hrany.values():
-                    if hranka.zdroj.identifikator == kandidát and hranka.cieľ.identifikator == efektný_uzol:
-                        sila = max(sila, float(hranka.sila))
+            kandidati_set = {str(k).strip() for k in (kandidáti or []) if str(k).strip()}
+            najlepsie_príčina: Optional[str] = None
+            najlepšia_hodnota: float = 0.0
+
+            # Ak niektorý z kandidátov priamo zodpovedá zdroju kauzálnej hrany, uprednostni ho.
+            for hranka in zhodne_hrany:
+                zdroj_id = hranka.zdroj.identifikator
+                zdroj_popis = hranka.zdroj.popis
+                sila = float(hranka.sila)
+                if sila <= 0.0:
+                    continue
+                if zdroj_id in kandidati_set or (zdroj_popis and zdroj_popis in kandidati_set):
+                    if sila > najlepšia_hodnota:
+                        najlepšia_hodnota = sila
+                        najlepsie_príčina = zdroj_popis or zdroj_id
+
+            if najlepsie_príčina is not None:
+                return najlepsie_príčina
+
+            # Inak vráť najsilnejšiu známu príčinu vedúcu k danému efektu v kauzálnom grafe.
+            for hranka in zhodne_hrany:
+                sila = float(hranka.sila)
                 if sila > najlepšia_hodnota:
                     najlepšia_hodnota = sila
-                    najlepsie_príčina = kandidát
+                    najlepsie_príčina = hranka.zdroj.popis or hranka.zdroj.identifikator
 
             return najlepsie_príčina
 

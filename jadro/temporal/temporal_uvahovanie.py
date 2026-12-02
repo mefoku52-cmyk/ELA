@@ -202,12 +202,26 @@ class TemporalnyReasoning:
         if self.kauzálny_modul is None:
             return None
 
-        # Hľadanie kauzálnych vzťahov
-        for spojenie in self.kauzálny_modul.kauzálny_model.hrany.values():
-            if spojenie.cieľ.identifikator:
-                return spojenie.popis
+        efekt = (identifikátor_efektu or "").strip()
+        if not efekt:
+            return None
 
-        return None
+        najlepsie: Optional[str] = None
+        najvacsia_sila = -1.0
+        for spojenie in self.kauzálny_modul.kauzálny_model.hrany.values():
+            if spojenie.cieľ.identifikator == efekt or (
+                spojenie.cieľ.popis and spojenie.cieľ.popis == efekt
+            ):
+                sila = float(spojenie.sila)
+                if sila > najvacsia_sila:
+                    najvacsia_sila = sila
+                    najlepsie = (
+                        spojenie.popis
+                        or spojenie.zdroj.popis
+                        or spojenie.zdroj.identifikator
+                    )
+
+        return najlepsie
 
     def predpovej_budúci_vývoj(self, identifikátor_zakladu: str, horison: int = 1) -> Optional[TemporalnyVýsledok]:
         "Predikuje možný budúci vývoj na základe kauzálnych vzťahov a minulých udalostí."

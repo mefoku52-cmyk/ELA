@@ -50,8 +50,8 @@ class TestAIChatUserOutput(unittest.TestCase):
             # Ak je AIChat vypnuté, používateľ dostane ELA výsledok
             self.assertIsInstance(vys.odpoved, str)
             self.assertIn('Spracované:', vys.odpoved)
-            # Interná odpoveď ELA zostáva nezmienená
-            self.assertEqual(vys.odpoved, 'Spracované: Ahoj ELA | kauzalná príčina: Ahoj ELA')
+            # Interná odpoveď ELA zostáva nezmienená (bez falošnej autokauzality)
+            self.assertEqual(vys.odpoved, 'Spracované: Ahoj ELA')
 
     def test_ai_chat_presentation_when_enabled(self):
         """AIChat prezentácia PRESENTATION_RESULT v metadata, ak je povolené."""
