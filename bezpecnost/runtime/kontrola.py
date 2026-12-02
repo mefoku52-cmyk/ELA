@@ -28,8 +28,9 @@ class BezpecnostnyRuntime:
         self.externe_modely = bool(getattr(bezp, "externe_modely", False)) if bezp else False
         self.hardverove_akcie = bool(getattr(bezp, "hardverove_akcie", False)) if bezp else False
         self.vyzadovat_schvalenie = bool(getattr(bezp, "vyzadovat_schvalenie_akcie", True)) if bezp else True
-        # Predvolený režim: len čítanie/simulácia
-        self.rezim_len_na_citanie = True
+        # Načítanie z konfigurácie - ak nie je k dispozícii, predvolene True
+        sec = getattr(konfiguracia, "bezpecnost", None)
+        self.rezim_len_na_citanie = bool(getattr(sec, "rezim_len_na_citanie", True)) if sec else True
         self._audit: list[dict[str, Any]] = []
         self._lock = threading.RLock()
 

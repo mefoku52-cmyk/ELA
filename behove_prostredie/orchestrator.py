@@ -153,6 +153,25 @@ class SystemELA:
 
     def _spracuj_pozadavku_internal(self, obsah: str, identifikator_relacie: str = "lokalna", typ_vstupu: str = "text", metadata: dict[str, Any] | None = None, schvalene: bool = False, navrhni_zapis: bool = False) -> VysledokSystemu:
         metadata = dict(metadata or {})
+
+        # 8b. Vlastná iniciatíva - rozhodnutie, či má systém vytvoriť ďalšiu internú úlohu
+        # na základe vlastných pozorovaní, neúspešných cieľov a uložených poznatkov
+        initi = self._zhodnot_iniciativu(metadata=metadata)
+        if initi is not None:
+            # Inicializujeme metadáta iniciatívy, ak neexistujú
+            if "vlastna_iniciativa" not in metadata:
+                metadata["vlastna_iniciativa"] = {}
+            # Pridáme informáciu o iniciatíve do metadata
+            metadata["vlastna_iniciativa"]["uloha_id"] = initi["uloha_id"]
+            metadata["vlastna_iniciativa"]["obsah"] = initi["obsah"]
+            metadata["vlastna_iniciativa"]["stav"] = initi["stav"]
+            metadata["vlastna_iniciativa"]["vlastnik"] = initi["vlastnik"]
+            metadata["vlastna_iniciativa"]["pvod"] = initi["pvod"]
+            metadata["vlastna_iniciativa"]["dovod"] = initi["dovod"]
+            metadata["vlastna_iniciativa"]["vytvorene"] = initi["vytvorene"]
+            metadata["vlastna_iniciativa"]["max_pokusov"] = initi.get("max_pokusov", 3)
+            metadata["vlastna_iniciativa"]["metadata"] = initi.get("metadata", {})
+
         korelacny = novy_id("corr")
         poziadavka_id = novy_id("req")
         idempotency_key = metadata.get("idempotency_key") or metadata.get("uloha_id")
@@ -690,6 +709,78 @@ class SystemELA:
                 "metadata": vys.metadata,
             },
         }
+
+    def _zhodnot_iniciativu(self, metadata: dict[str, Any] | None = None) -> dict[str, Any] | None:
+        """Evaluate whether ELA should create a new internal initiative task.
+
+        Podmienky na vytvorenie dalsieho internej ulohy:
+        - Vysoka neistota (neistota > 0.7) po spracovaní
+        - Detectované rozpory (rozpory) v interpretácii
+        - Vyžadovanie ďalšieho vstupu (potrebuje_vstup)
+        - Metakognitívne vytvorenie potrebuje_dalsie_spracovanie
+
+        Vrátený slovník obsahuje údaje pre vytvorenie úlohy:
+        - uloha_id, obsah, stav, původ, dôvod, cyklus ochrana proti duplicitám
+        """
+        with self._lock:
+            metadata = dict(metadata or {})
+            # Získame aktuálny stav metakognície z historie
+            meta_hist = getattr(self.metakognicia, "historia", []) or []
+            last_eval = None
+            for entry in reversed(meta_hist):
+                if "neistota" in entry:
+                    last_eval = entry
+                    break
+
+            neistota = last_eval.get("neistota", 0.5) if last_eval else 0.5
+            rozpory = last_eval.get("rozpory", []) if last_eval else []
+            potrebuje_vstup = last_eval.get("potrebuje_vstup", False) if last_eval else False
+
+            vytvorit = False
+            obsah = None
+            dôvod = None
+
+            # Podmínka 1: Vysoka neistota > 0.7
+            if neistota > 0.7:
+                vytvorit = True
+                obsah = f"Iniciatíva: vyhliadanie riešenia pre vysokú neistotu ({neistota:.2f})"
+                dôvod = "Vysoká neistota po spracovaní požiadavky - systém vyžaduje ďalšie uvažovanie"
+
+            # Podmínka 2: Detectované rozpory
+            if not vytvorit and rozpory:
+                vytvorit = True
+                obsah = f"Iniciatíva: vyhliadanie riešenia pre rozpory"
+                dôvod = "Deteknuté rozpory v interpretácii - potrebné opätovné uvažovanie"
+
+            # Podmínka 3: Vyžadovanie vstupu
+            if not vytvorit and potrebuje_vstup:
+                vytvorit = True
+                obsah = f"Iniciatíva: žiadaný doplňujúci vstup"
+                dôvod = "Systém vyžaduje dodatočné informácie na presnéššiu interpretáciu"
+
+            if not vytvorit:
+                return None
+
+            # Vytvorenie ID ulohy s ochranou proti duplicitám
+            uloha_id = f"iniciativa-{novy_id('init')}"
+            teraz = datetime.now(timezone.utc).isoformat()
+
+            return {
+                "uloha_id": uloha_id,
+                "obsah": obsah,
+                "stav": "caka",
+                "vlastnik": "system",
+                "pvod": "metakognitivna_vrstva",
+                "dovod": dôvod,
+                "vytvorene": teraz,
+                "aktualizovane": teraz,
+                "max_pokusov": 3,
+                "metadata": {
+                    "typ": "iniciativa",
+                    "počiatočná_neistota": neistota,
+                    "metakognitívna_ekvaluácia": metadata,
+                },
+            }
 
     def ukonci(self) -> None:
         self.zivotny_cyklus.ukonci()

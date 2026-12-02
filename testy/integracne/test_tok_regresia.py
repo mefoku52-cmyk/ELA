@@ -11,8 +11,8 @@ from vstupny_bod import vytvor_api, vytvor_system
 KORENOVY = Path(__file__).resolve().parents[2]
 KROKY = [
     "prijem", "kognicia", "pozornost", "hypotezy", "metakognicia",
-    "temporal_spatial", "planovanie", "bezpecnost", "vykonanie",
-    "vyhodnotenie", "dlhodoba_pamat",
+    "temporal_spatial", "planovanie", "bezpecnost", "virtualna_simulacia",
+    "vykonanie", "vyhodnotenie", "dlhodoba_pamat",
 ]
 
 
