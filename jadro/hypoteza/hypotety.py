@@ -14,6 +14,7 @@ Kľúčové charakteristiky:
 
 from __future__ import annotations
 
+import threading
 from collections import deque
 from dataclasses import dataclass, field
 from typing import Iterable, Optional, Tuple
@@ -63,9 +64,11 @@ class HypotetickyModul:
     ) -> None:
         self.kapacita_hypotéz = int(kapacita_hypotéz)
         self.lambda_neistota = max(0.0, min(1.0, lambda_neistota))
+        self.minimalne_skore = 0.1
         self.udalosti = udalosti or SberacUdalosti()
         self._historia_hypotéz: deque = deque(maxlen=20)
         self._pravdepodobnosti: dict[str, float] = {}
+        self._lock = threading.RLock()
 
     def generuj_hypotézy(
         self, kog_resultat, cil: Optional[CielovaFunkcia] = None) -> Tuple[list[HypotetickyVysledok], list[HypotetickyVysledok]]:
@@ -85,7 +88,7 @@ class HypotetickyModul:
         neistota = float(getattr(kog_resultat, "neistota", 0.5))
         kandidati = getattr(kog_resultat, "kandidati", []) or []
         reprezentacia = getattr(kog_resultat, "reprezentacia", None)
-        obsah = getattr(representacia, "normalizovany_obsah", "") if reprezentacia else ""
+        obsah = getattr(reprezentacia, "normalizovany_obsah", "") if reprezentacia else ""
 
         # Generovanie candidate z kognitívnych kandidátov
         vyhladne_hypotézy: list[HypotetickyVysledok] = []
@@ -127,7 +130,7 @@ class HypotetickyModul:
                 dôvod="Generované z kandidátov kognície",
             )
 
-            if skore >= self.minimálne_skore:
+            if skore >= self.minimalne_skore:
                 vyhladne_hypotézy.append(hyp)
             else:
                 odlozene_hypotézy.append(hyp)
@@ -137,11 +140,12 @@ class HypotetickyModul:
         vyhladne_hypotézy = vyhladne_hypotézy[: self.kapacita_hypotéz]
 
         # Uloženie do histórie
-        self._historia_hypotéz.append({
-            "generované": len(vyhladne_hypotézy),
-            "odlozene": len(odlozene_hypotézy),
-            "průměrné_skóre": sum(h.skore for h in vyhladne_hypotézy) / max(1, len(vyhladne_hypotézy)),
-        })
+        with self._lock:
+            self._historia_hypotéz.append({
+                "generované": len(vyhladne_hypotézy),
+                "odlozene": len(odlozene_hypotézy),
+                "průměrné_skóre": sum(h.skore for h in vyhladne_hypotézy) / max(1, len(vyhladne_hypotézy)),
+            })
 
         return vyhladne_hypotézy, odlozene_hypotézy
 
@@ -190,4 +194,5 @@ class HypotetickyModul:
 
     @property
     def historia(self) -> list:
-        return list(self._historia_hypotéz)
+        with self._lock:
+            return list(self._historia_hypotéz)

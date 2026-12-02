@@ -107,6 +107,15 @@ class RiadiacaSluzbaRozhrania:
                     "kod_chyby": "CHYBA_SYSTEMU",
                     "media": None,
                 }
+
+            # Aplikujeme AIChat prezentáciu z metadat, ak je k dispozícii
+            try:
+                ai_vystup = getattr(vys, "metadata", {}).get("ai_vystup") if "vys" in dir() else None
+                if ai_vystup is not None and ai_vystup.strip():
+                    sprava["obsah"] = ai_vystup
+            except Exception:
+                pass
+
             return self.spracuj_odpoved(sprava)
 
         sprava = self.klient.odosli(ziadost)

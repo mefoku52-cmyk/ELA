@@ -11,7 +11,7 @@ class ProceduralnaPamat:
     def __init__(self, spravca: SpravcaPamate) -> None:
         self.spravca = spravca
 
-    def uloz(self, obsah: str, metadata: dict[str, Any] | None = None, povod: str = "proceduralna", korelacny_id: str | None = None) -> ZaznamPamate:
+    def uloz(self, obsah: str, metadata: dict[str, Any] | None = None, povod: str = "proceduralna", korelacny_id: str | None = None) -> ZaznamPamate | None:
         return self.spravca.uloz_dlhodobo(TypPamate.PROCEDURALNA.value, obsah, dict(metadata or {}), povod, 0.75, korelacny_id)
 
     def vyhladaj(self, dotaz: str, limit: int = 10):

@@ -1,6 +1,7 @@
 """Zber spätnej väzby."""
 from __future__ import annotations
 
+import threading
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -34,6 +35,7 @@ class SpatnaVazba:
 class ZberSpatnejVazby:
     def __init__(self) -> None:
         self._zaznamy: list[SpatnaVazba] = []
+        self._lock = threading.RLock()
 
     def pridaj(
         self,
@@ -53,9 +55,11 @@ class ZberSpatnejVazby:
             ciel_id=ciel_id,
             dovod=dovod or komentar,
         )
-        self._zaznamy.append(z)
+        with self._lock:
+            self._zaznamy.append(z)
         return z
 
     @property
     def zaznamy(self) -> list[SpatnaVazba]:
-        return list(self._zaznamy)
+        with self._lock:
+            return list(self._zaznamy)

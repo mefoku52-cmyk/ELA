@@ -1,0 +1,4 @@
+b5a2d0a Harden checkpoint merge for concurrent autonomous workers
+1cae98d Add resilient autonomous runtime: queue, checkpoint recovery, idempotency
+a3e3919 WIP: hardening systemovej integrity, subeznosti a autonomneho behu
+9b68ab5 Initial import: ELA-AV0.1

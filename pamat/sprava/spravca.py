@@ -1,6 +1,7 @@
 """Správca pamäte prepája pracovnú a dlhodobú pamäť."""
 from __future__ import annotations
 
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -8,59 +9,83 @@ from jadro.spolocne.kontrakty import novy_id, teraz_iso
 from jadro.spolocne.udalosti import SberacUdalosti
 from pamat.pracovna.pamat import PracovnaPamat
 from pamat.rozhranie.modely import ZaznamPamate, TypPamate
-from ulozisko.repozitare.suborove import DlhodobaPamatRepo, VyhladajVysledok
+from ulozisko.repozitare.suborove import DlhodobaPamatRepo
 
 
-class VypnutaDlhodobaPamat:
-    """Null object: pri vypnutej pamäti sa súbor ani nenačíta."""
+class _VypnutaDlhodobaPamat:
+    """Bezpečný no-op fallback pri vypnutej alebo degradovanej dlhodobej pamäti."""
 
-    def vyhladaj(self, dotaz: str, limit: int = 5, typ: str | None = None) -> VyhladajVysledok:
-        return VyhladajVysledok([])
+    def __init__(self, dovod: str = "dlhodoba_pamat_vypnuta") -> None:
+        self.dovod = dovod
 
-    def nacitaj(self, identifikator: str):
+    def uloz(self, zaznam: ZaznamPamate) -> ZaznamPamate:
+        return zaznam
+
+    def nacitaj(self, identifikator: str) -> ZaznamPamate | None:
         return None
 
-    def uloz(self, zaznam: Any):
-        raise PermissionError("dlhodoba_pamat_vypnuta")
+    def vyhladaj(self, dotaz: str = "", limit: int = 10, typ: str | None = None):
+        from pamat.rozhranie.modely import VysledokVyhladavania
+        return VysledokVyhladavania(zaznamy=[], pocet=0)
 
-    def zapis(self, udalost: Any):
-        raise PermissionError("dlhodoba_pamat_vypnuta")
-
-    def aktualizuj(self, identifikator: str, **zmeny: Any):
+    def aktualizuj(self, identifikator: str, **zmeny: Any) -> ZaznamPamate | None:
         return None
 
     def deaktivuj(self, identifikator: str, dovod: str = "") -> bool:
         return False
 
+    def vyhladaj_idempotentny_vysledok(self, idempotency_key: str):
+        return None
+
 
 class SpravcaPamate:
-    def __init__(self, koren: Path, udalosti: SberacUdalosti | None = None, testovaci_rezim: bool = False, dlhodoba_pamat_povolena: bool | None = None) -> None:
+    def __init__(self, koren: Path, udalosti: SberacUdalosti | None = None, testovaci_rezim: bool = False, dlhodoba_povolena: bool | None = None, dlhodoba_pamat_povolena: bool | None = None) -> None:
         self.udalosti = udalosti or SberacUdalosti()
         self.pracovna = PracovnaPamat(kapacita=50)
+        if dlhodoba_pamat_povolena is not None:
+            dlhodoba_povolena = dlhodoba_pamat_povolena
+        self.dlhodoba_povolena = bool(testovaci_rezim if dlhodoba_povolena is None else dlhodoba_povolena)
+        self.dlhodoba_stav = "vypnuta" if not self.dlhodoba_povolena else "ok"
+        self.dlhodoba_chyba: str | None = None
+        self._lock = threading.RLock()
         # Testovacie dáta izolované
         sub = "dlhodoba_pamat_test.json" if testovaci_rezim else "dlhodoba_pamat.json"
         self._cesta_dlhodoba = koren / "ulozisko" / "data" / sub
-        # In tests use isolated persistence by default; production must opt in.
-        self.dlhodoba_povolena = testovaci_rezim if dlhodoba_pamat_povolena is None else bool(dlhodoba_pamat_povolena)
-        self.dlhodoba = DlhodobaPamatRepo(self._cesta_dlhodoba) if self.dlhodoba_povolena else VypnutaDlhodobaPamat()
+        self.dlhodoba = self._inicializuj_dlhodobu()
 
-    def zaznamenaj_pracovne(self, obsah: str, metadata: dict[str, Any] | None = None, korelacny_id: str | None = None) -> ZaznamPamate:
+    def _inicializuj_dlhodobu(self):
+        if not self.dlhodoba_povolena:
+            return _VypnutaDlhodobaPamat("dlhodoba_pamat_vypnuta")
+        try:
+            repo = DlhodobaPamatRepo(self._cesta_dlhodoba)
+            self.dlhodoba_stav = "ok"
+            self.dlhodoba_chyba = None
+            return repo
+        except Exception as exc:
+            # Bezpečné zlyhanie: poškodené dáta sa neprepíšu, systém zostane spustiteľný v degradovanom režime.
+            self.dlhodoba_stav = "degradovana"
+            self.dlhodoba_chyba = f"{type(exc).__name__}: {exc}"
+            self.udalosti.zapis("pamat.dlhodoba.chyba", "spravca_pamate", chyba=self.dlhodoba_chyba, cesta=str(self._cesta_dlhodoba))
+            return _VypnutaDlhodobaPamat("dlhodoba_pamat_degradovana")
+
+    def zaznamenaj_pracovne(self, obsah: str, metadata: dict[str, Any] | None = None, korelacny_id: str | None = None, relacia_id: str | None = None) -> ZaznamPamate:
+        meta = dict(metadata or {})
+        if relacia_id:
+            meta.setdefault("relacia_id", relacia_id)
         z = ZaznamPamate(
             identifikator=novy_id("wm"),
             typ=TypPamate.PRACOVNA.value,
             obsah=obsah,
-            metadata=dict(metadata or {}),
+            metadata=meta,
             povod="pracovna_pamat",
             doveryhodnost=0.8,
             korelacny_identifikator=korelacny_id,
         )
         self.pracovna.uloz(z)
-        self.udalosti.zapis("pamat.pracovna.uloz", "spravca_pamate", zaznam_id=z.identifikator)
+        self.udalosti.zapis("pamat.pracovna.uloz", "spravca_pamate", zaznam_id=z.identifikator, relacia_id=relacia_id)
         return z
 
-    def uloz_dlhodobo(self, typ: str, obsah: str, metadata: dict[str, Any] | None = None, povod: str = "system", doveryhodnost: float = 0.7, korelacny_id: str | None = None) -> ZaznamPamate:
-        if not self.dlhodoba_povolena:
-            raise PermissionError("dlhodoba_pamat_vypnuta")
+    def uloz_dlhodobo(self, typ: str, obsah: str, metadata: dict[str, Any] | None = None, povod: str = "system", doveryhodnost: float = 0.7, korelacny_id: str | None = None) -> ZaznamPamate | None:
         z = ZaznamPamate(
             identifikator=novy_id("lm"),
             typ=typ,
@@ -70,7 +95,26 @@ class SpravcaPamate:
             doveryhodnost=doveryhodnost,
             korelacny_identifikator=korelacny_id,
         )
-        ulozeny = self.dlhodoba.uloz(z)
+        with self._lock:
+            povolena = self.dlhodoba_povolena
+            stav = self.dlhodoba_stav
+            chyba = self.dlhodoba_chyba
+            repo = self.dlhodoba
+        if not povolena:
+            self.udalosti.zapis("pamat.dlhodoba.preskocene", "spravca_pamate", zaznam_id=z.identifikator, typ_pamate=typ, dovod="dlhodoba_pamat_vypnuta")
+            return None
+        if stav != "ok":
+            self.udalosti.zapis("pamat.dlhodoba.preskocene", "spravca_pamate", zaznam_id=z.identifikator, typ_pamate=typ, dovod=chyba or "dlhodoba_pamat_degradovana")
+            return None
+        try:
+            ulozeny = repo.uloz(z)
+        except Exception as exc:
+            with self._lock:
+                self.dlhodoba_stav = "degradovana"
+                self.dlhodoba_chyba = f"{type(exc).__name__}: {exc}"
+                self.dlhodoba = _VypnutaDlhodobaPamat("dlhodoba_pamat_degradovana")
+            self.udalosti.zapis("pamat.dlhodoba.chyba", "spravca_pamate", chyba=self.dlhodoba_chyba, akcia="uloz")
+            return None
         self.udalosti.zapis("pamat.dlhodoba.uloz", "spravca_pamate", zaznam_id=ulozeny.identifikator, typ_pamate=typ)
         return ulozeny
 
@@ -88,6 +132,12 @@ class SpravcaPamate:
 
     def vyhladaj_relevantne_skusenosti(self, dotaz: str, limit: int = 5) -> list[ZaznamPamate]:
         """Načíta relevantné dlhodobé skúsenosti z perzistencie (naprieč reláciami)."""
+        with self._lock:
+            povolena = self.dlhodoba_povolena
+            stav = self.dlhodoba_stav
+            repo = self.dlhodoba
+        if not povolena or stav != "ok":
+            return []
         tokeny = self._tokeny(dotaz)
         kandidati: list[ZaznamPamate] = []
         videne_id: set[str] = set()
@@ -114,16 +164,24 @@ class SpravcaPamate:
                 videne_id.add(zz.identifikator)
                 kandidati.append(zz)
 
-        # 1) podľa celého dotazu
-        if dotaz and dotaz.strip():
-            pridaj(self.dlhodoba.vyhladaj(dotaz.strip(), limit=max(10, limit * 3)).zaznamy)
-        # 2) podľa kľúčových tokenov
-        for t in tokeny[:5]:
-            pridaj(self.dlhodoba.vyhladaj(t, limit=max(5, limit * 2)).zaznamy)
-        # 3) fallback: posledné relevantné epizódy/poznatky ak nič nenájdené
-        if not kandidati:
-            for typ in (TypPamate.SEMANTICKA.value, TypPamate.EPIZODICKA.value, TypPamate.PROCEDURALNA.value):
-                pridaj(self.dlhodoba.vyhladaj("", limit=limit, typ=typ).zaznamy)
+        try:
+            # 1) podľa celého dotazu
+            if dotaz and dotaz.strip():
+                pridaj(repo.vyhladaj(dotaz.strip(), limit=max(10, limit * 3)).zaznamy)
+            # 2) podľa kľúčových tokenov
+            for t in tokeny[:5]:
+                pridaj(repo.vyhladaj(t, limit=max(5, limit * 2)).zaznamy)
+            # 3) fallback: posledné relevantné epizódy/poznatky ak nič nenájdené
+            if not kandidati:
+                for typ in (TypPamate.SEMANTICKA.value, TypPamate.EPIZODICKA.value, TypPamate.PROCEDURALNA.value):
+                    pridaj(repo.vyhladaj("", limit=limit, typ=typ).zaznamy)
+        except Exception as exc:
+            with self._lock:
+                self.dlhodoba_stav = "degradovana"
+                self.dlhodoba_chyba = f"{type(exc).__name__}: {exc}"
+                self.dlhodoba = _VypnutaDlhodobaPamat("dlhodoba_pamat_degradovana")
+            self.udalosti.zapis("pamat.dlhodoba.chyba", "spravca_pamate", chyba=self.dlhodoba_chyba, akcia="vyhladaj_relevantne")
+            return []
 
         def skore(z: ZaznamPamate) -> tuple:
             obsah_l = (z.obsah or "").lower()
@@ -174,10 +232,15 @@ class SpravcaPamate:
                             break
         return doplnene[: max(limit, len(vybrane))]
 
-    def kontext_pre_spracovanie(self, dotaz: str = "") -> dict[str, Any]:
-        posledne = self.pracovna.vyhladaj("", limit=5)
+    def kontext_pre_spracovanie(self, dotaz: str = "", relacia_id: str | None = None) -> dict[str, Any]:
+        filtre = {"relacia_id": relacia_id} if relacia_id else {}
+        posledne = self.pracovna.vyhladaj("", limit=5, **filtre)
         temy = [z.obsah[:80] for z in posledne.zaznamy]
-        relevantne = self.vyhladaj_relevantne_skusenosti(dotaz, limit=5) if (dotaz and dotaz.strip()) else []
+        with self._lock:
+            povolena = self.dlhodoba_povolena
+            stav = self.dlhodoba_stav
+            chyba = self.dlhodoba_chyba
+        relevantne = self.vyhladaj_relevantne_skusenosti(dotaz, limit=5) if (povolena and dotaz and dotaz.strip()) else []
         skusenosti_ctx = []
         for z in relevantne:
             skusenosti_ctx.append(
@@ -191,13 +254,28 @@ class SpravcaPamate:
                     "cas_aktualizacie": z.cas_aktualizacie,
                 }
             )
+        relacny_kontext = self.pracovna.kontext_pre_relaciu(relacia_id)
         return {
             "pracovna_velkost": self.pracovna.velkost,
             "posledne_temy": " | ".join(temy) if temy else "",
-            "kontext": self.pracovna.kontext,
+            "kontext": relacny_kontext,
+            "kontext_relacie": relacny_kontext,
             "relevantne_skusenosti": skusenosti_ctx,
             "pocet_relevantnych_skusenosti": len(skusenosti_ctx),
+            "dlhodoba_pamat_povolena": povolena,
+            "dlhodoba_pamat_stav": stav,
+            "dlhodoba_pamat_chyba": chyba,
+            "relacia_id": relacia_id,
         }
 
     def vyhladaj_dlhodobo(self, dotaz: str, limit: int = 5) -> list[ZaznamPamate]:
-        return self.dlhodoba.vyhladaj(dotaz, limit=limit).zaznamy
+        if not self.dlhodoba_povolena or self.dlhodoba_stav != "ok":
+            return []
+        try:
+            return self.dlhodoba.vyhladaj(dotaz, limit=limit).zaznamy
+        except Exception as exc:
+            self.dlhodoba_stav = "degradovana"
+            self.dlhodoba_chyba = f"{type(exc).__name__}: {exc}"
+            self.udalosti.zapis("pamat.dlhodoba.chyba", "spravca_pamate", chyba=self.dlhodoba_chyba, akcia="vyhladaj")
+            self.dlhodoba = _VypnutaDlhodobaPamat("dlhodoba_pamat_degradovana")
+            return []

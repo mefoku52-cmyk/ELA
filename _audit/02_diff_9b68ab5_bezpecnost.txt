@@ -1,0 +1,267 @@
+### bezpecnost/runtime/kontrola.py
+diff --git a/bezpecnost/runtime/kontrola.py b/bezpecnost/runtime/kontrola.py
+index 455e5f9..7f77177 100644
+--- a/bezpecnost/runtime/kontrola.py
++++ b/bezpecnost/runtime/kontrola.py
+@@ -1,6 +1,7 @@
+ """Bezpečnostný runtime – centrálna kontrola všetkých akcií."""
+ from __future__ import annotations
+ 
++import threading
+ from dataclasses import dataclass, field
+ from typing import Any
+ 
+@@ -30,6 +31,7 @@ class BezpecnostnyRuntime:
+         # Predvolený režim: len čítanie/simulácia
+         self.rezim_len_na_citanie = True
+         self._audit: list[dict[str, Any]] = []
++        self._lock = threading.RLock()
+ 
+     def skontroluj_akciu(self, typ_akcie: str, parametre: dict[str, Any] | None = None, schvalene: bool = False) -> VysledokKontroly:
+         parametre = dict(parametre or {})
+@@ -69,7 +71,7 @@ class BezpecnostnyRuntime:
+     def _zaznamenaj(self, typ_akcie: str, parametre: dict[str, Any], vys: VysledokKontroly) -> None:
+         # Neukladať citlivé údaje
+         bezpecne = {k: ("***" if any(s in k.lower() for s in ["heslo", "token", "kluc", "secret", "password", "api"]) else v) for k, v in parametre.items()}
+-        self._audit.append({
++        zaznam = {
+             "id": vys.audit_id,
+             "cas": teraz_iso(),
+             "typ_akcie": typ_akcie,
+@@ -77,8 +79,11 @@ class BezpecnostnyRuntime:
+             "povolene": vys.povolene,
+             "dovod": vys.dovod,
+             "schvalene": vys.schvalene,
+-        })
++        }
++        with self._lock:
++            self._audit.append(zaznam)
+ 
+     @property
+     def audit(self) -> list[dict[str, Any]]:
+-        return list(self._audit)
++        with self._lock:
++            return list(self._audit)
+
+### bezpecnost/nudzove_zastavenie/stav.py
+diff --git a/bezpecnost/nudzove_zastavenie/stav.py b/bezpecnost/nudzove_zastavenie/stav.py
+index 3f69fdd..d45ad80 100644
+--- a/bezpecnost/nudzove_zastavenie/stav.py
++++ b/bezpecnost/nudzove_zastavenie/stav.py
+@@ -1,6 +1,7 @@
+ """Núdzové zastavenie."""
+ from __future__ import annotations
+ 
++import threading
+ from dataclasses import dataclass, field
+ from jadro.spolocne.kontrakty import teraz_iso
+ 
+@@ -10,17 +11,21 @@ class StavNudzovehoZastavenia:
+     _aktivne: bool = False
+     dovod: str = ""
+     cas_aktivacie: str | None = None
++    _lock: threading.RLock = field(default_factory=threading.RLock, repr=False, compare=False)
+ 
+     @property
+     def je_aktivne(self) -> bool:
+-        return self._aktivne
++        with self._lock:
++            return self._aktivne
+ 
+     def aktivuj(self, dovod: str = "") -> None:
+-        self._aktivne = True
+-        self.dovod = dovod
+-        self.cas_aktivacie = teraz_iso()
++        with self._lock:
++            self._aktivne = True
++            self.dovod = dovod
++            self.cas_aktivacie = teraz_iso()
+ 
+     def deaktivuj(self) -> None:
+-        self._aktivne = False
+-        self.dovod = ""
+-        self.cas_aktivacie = None
++        with self._lock:
++            self._aktivne = False
++            self.dovod = ""
++            self.cas_aktivacie = None
+
+### behove_prostredie/executor/executor.py
+diff --git a/behove_prostredie/executor/executor.py b/behove_prostredie/executor/executor.py
+index 7747807..e8fef07 100644
+--- a/behove_prostredie/executor/executor.py
++++ b/behove_prostredie/executor/executor.py
+@@ -1,6 +1,7 @@
+ """Executor akcií – vykonáva iba po bezpečnostnej kontrole."""
+ from __future__ import annotations
+ 
++import threading
+ import time
+ from dataclasses import dataclass, field
+ from enum import Enum
+@@ -36,14 +37,19 @@ class Executor:
+         self.udalosti = udalosti or SberacUdalosti()
+         self._historia: list[VysledokAkcie] = []
+         self._zrusene: set[str] = set()
++        self._lock = threading.RLock()
+ 
+     def zrus(self, navrh_id: str) -> None:
+-        self._zrusene.add(navrh_id)
++        with self._lock:
++            self._zrusene.add(navrh_id)
+ 
+     def vykonaj(self, navrh: NavrhAkcie, schvalene: bool = False, handler: Callable[[NavrhAkcie], Any] | None = None, timeout_s: float | None = None) -> VysledokAkcie:
+-        if navrh.identifikator in self._zrusene:
++        with self._lock:
++            zrusene = navrh.identifikator in self._zrusene
++        if zrusene:
+             vys = VysledokAkcie(novy_id("exec"), navrh.identifikator, StavAkcie.ZRUSENA.value, "Akcia bola zrušená pred vykonaním.")
+-            self._historia.append(vys)
++            with self._lock:
++                self._historia.append(vys)
+             return vys
+ 
+         kontrola = self.bezpecnost.skontroluj_akciu(navrh.typ_akcie, navrh.parametre, schvalene=schvalene)
+@@ -51,7 +57,8 @@ class Executor:
+             stav = StavAkcie.ZAMIETNUTA.value
+             vys = VysledokAkcie(novy_id("exec"), navrh.identifikator, stav, kontrola.dovod, None, audit_id=kontrola.audit_id)
+             self.udalosti.zapis("executor.zamietnute", "executor", navrh_id=navrh.identifikator, dovod=kontrola.dovod)
+-            self._historia.append(vys)
++            with self._lock:
++                self._historia.append(vys)
+             return vys
+ 
+         # Bezpečné vykonanie: predvolene simulácia/dry-run
+@@ -71,7 +78,8 @@ class Executor:
+         except Exception as e:
+             vys = VysledokAkcie(novy_id("exec"), navrh.identifikator, StavAkcie.CHYBA.value, f"Chyba vykonania: {e}", audit_id=kontrola.audit_id)
+             self.udalosti.zapis("executor.chyba", "executor", navrh_id=navrh.identifikator, chyba=str(e))
+-        self._historia.append(vys)
++        with self._lock:
++            self._historia.append(vys)
+         return vys
+ 
+     def _predvoleny_handler(self, navrh: NavrhAkcie) -> Any:
+@@ -84,4 +92,5 @@ class Executor:
+ 
+     @property
+     def historia(self) -> list[VysledokAkcie]:
+-        return list(self._historia)
++        with self._lock:
++            return list(self._historia)
+
+### jadro/spolocne/config.py
+diff --git a/jadro/spolocne/config.py b/jadro/spolocne/config.py
+index 68987fc..6413790 100644
+--- a/jadro/spolocne/config.py
++++ b/jadro/spolocne/config.py
+@@ -14,19 +14,28 @@ class BezpecnostnaKonfiguracia:
+     rezim_len_na_citanie: bool = True
+ 
+ 
++@dataclass(frozen=True)
++class PamatovaKonfiguracia:
++    dlhodoba_povolena: bool = True
++    cesta_dlhodoba: str = "ulozisko/data/dlhodoba_pamat.json"
++
++
+ @dataclass(frozen=True)
+ class KonfiguraciaSystemu:
+     koren: Path
+     bezpecnost: BezpecnostnaKonfiguracia
++    pamat: PamatovaKonfiguracia = PamatovaKonfiguracia()
+ 
+ 
+ def nacitaj_konfiguraciu(koren: Path) -> KonfiguraciaSystemu:
+     cfg_path = koren / "konfiguracia" / "vychodzie_hodnoty.toml"
+     sec = {}
++    pamat_sec = {}
+     if cfg_path.is_file():
+         with cfg_path.open("rb") as f:
+             data = tomllib.load(f)
+         sec = data.get("bezpecnost", {})
++        pamat_sec = data.get("pamat", {})
+     return KonfiguraciaSystemu(
+         koren=koren,
+         bezpecnost=BezpecnostnaKonfiguracia(
+@@ -34,4 +43,8 @@ def nacitaj_konfiguraciu(koren: Path) -> KonfiguraciaSystemu:
+             hardverove_akcie=bool(sec.get("hardverove_akcie", False)),
+             vyzadovat_schvalenie_akcie=bool(sec.get("vyzadovat_schvalenie_akcie", True)),
+         ),
++        pamat=PamatovaKonfiguracia(
++            dlhodoba_povolena=bool(pamat_sec.get("dlhodoba_povolena", True)),
++            cesta_dlhodoba=str(pamat_sec.get("cesta_dlhodoba", "ulozisko/data/dlhodoba_pamat.json")),
++        ),
+     )
+
+### api/autorizacia/autorizacia.py
+diff --git a/api/autorizacia/autorizacia.py b/api/autorizacia/autorizacia.py
+index 838e99b..2430206 100644
+--- a/api/autorizacia/autorizacia.py
++++ b/api/autorizacia/autorizacia.py
+@@ -1,6 +1,7 @@
+ """Jednoduchá autorizácia – lokálny bezpečný režim."""
+ from __future__ import annotations
+ 
++import threading
+ from dataclasses import dataclass
+ from typing import Any
+ 
+@@ -16,15 +17,19 @@ class Autorizacia:
+     def __init__(self, vyzadovat_token: bool = False, platne_tokeny: set[str] | None = None) -> None:
+         self.vyzadovat_token = vyzadovat_token
+         self.platne_tokeny = set(platne_tokeny or [])
++        self._lock = threading.RLock()
+ 
+     def over(self, token: str | None, identifikator_relacie: str) -> VysledokAutorizacie:
+         # Lokálny režim: ak sa nevyžaduje token, dôveruj lokálnej relácii v rámci procesu
+-        if not self.vyzadovat_token:
++        with self._lock:
++            vyzadovat = self.vyzadovat_token
++            platne = set(self.platne_tokeny)
++        if not vyzadovat:
+             if not identifikator_relacie:
+                 return VysledokAutorizacie(False, "Chýba identifikátor relácie.")
+             return VysledokAutorizacie(True, "Lokálna autorizácia OK.", identifikator_relacie)
+         if not token:
+             return VysledokAutorizacie(False, "Vyžaduje sa autentifikačný token.")
+-        if token in self.platne_tokeny:
++        if token in platne:
+             return VysledokAutorizacie(True, "Token akceptovaný.", identifikator_relacie or "token_user")
+         return VysledokAutorizacie(False, "Neplatný token.")
+
+### api/rozhranie/api.py
+diff --git a/api/rozhranie/api.py b/api/rozhranie/api.py
+index 2d3fdff..ea6f68b 100644
+--- a/api/rozhranie/api.py
++++ b/api/rozhranie/api.py
+@@ -1,6 +1,7 @@
+ """API rozhranie s autorizáciou a validáciou."""
+ from __future__ import annotations
+ 
++import threading
+ from dataclasses import dataclass, field
+ from typing import Any, Callable
+ 
+@@ -27,6 +28,7 @@ class APIRozhranie:
+         self.autorizacia = autorizacia or Autorizacia()
+         self._pocitadlo: dict[str, int] = {}
+         self.limit_na_relaciu = 100
++        self._lock = threading.RLock()
+ 
+     def poziadavka(self, obsah: str, identifikator_relacie: str = "lokalna", typ_vstupu: str = "text", token: str | None = None, metadata: dict[str, Any] | None = None, schvalene: bool = False) -> APIOdpoved:
+         # Autentifikácia/autorizácia (lokálny režim: dôveryhodná relácia bez tokenu, ale s kontrolou)
+@@ -36,8 +38,10 @@ class APIRozhranie:
+ 
+         # Rate limit (jednoduchý)
+         k = identifikator_relacie
+-        self._pocitadlo[k] = self._pocitadlo.get(k, 0) + 1
+-        if self._pocitadlo[k] > self.limit_na_relaciu:
++        with self._lock:
++            self._pocitadlo[k] = self._pocitadlo.get(k, 0) + 1
++            prekroceny = self._pocitadlo[k] > self.limit_na_relaciu
++        if prekroceny:
+             return APIOdpoved(False, 429, "Prekročený limit požiadaviek pre reláciu.")
+ 
+         # Validácia
+

@@ -16,3 +16,8 @@ Vyžaduje Python 3.11 alebo novší. V čistom virtuálnom prostredí: `python -
 ## Benchmarky a obmedzenia
 
 Aktuálne jadro je prevažne pravidlové. Kalibrácia neistoty, kvalita pamäťového vyhľadávania a kauzálne/časopriestorové predikcie si vyžadujú samostatné datasety a vyhodnotenie. Plán benchmarkov a ablácií je v [`experimenty/PROTOKOL_BENCHMARKOV.md`](experimenty/PROTOKOL_BENCHMARKOV.md); neuvádza sa žiadny neuskutočnený výsledok ako úspech.
+
+
+## Overenie zlúčenia (2026-12-02)
+
+Na zlúčenom kandidátovi bolo spustených **329 kanonických pytest testov; všetky prešli**. Pridaný regresný test overuje, že výstup čítania s `obsah=null` sa nepovažuje za úspešný a neuloží sa ako dlhodobá skúsenosť. Tento beh testov nenahrádza samostatné benchmarky ani dôkaz funkčnosti scenárov, ktoré testy nepokrývajú. `dokumentacia/zaverecny_audit.json` zostáva historickým auditom predchádzajúceho stavu.

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+import threading
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -38,6 +39,7 @@ class LogZaznam:
 class StrukturovanyLogger:
     def __init__(self) -> None:
         self._zaznamy: list[LogZaznam] = []
+        self._lock = threading.RLock()
 
     def _log(self, uroven: str, sprava: str, zdroj: str = "system", korelacny_id: str | None = None, **detail: Any) -> LogZaznam:
         z = LogZaznam(
@@ -49,7 +51,8 @@ class StrukturovanyLogger:
             korelacny_id=korelacny_id,
             detail=_redakcia(dict(detail)),
         )
-        self._zaznamy.append(z)
+        with self._lock:
+            self._zaznamy.append(z)
         return z
 
     def info(self, sprava: str, zdroj: str = "system", korelacny_id: str | None = None, **detail: Any) -> LogZaznam:
@@ -63,7 +66,9 @@ class StrukturovanyLogger:
 
     @property
     def zaznamy(self) -> list[LogZaznam]:
-        return list(self._zaznamy)
+        with self._lock:
+            return list(self._zaznamy)
 
     def export(self) -> list[dict[str, Any]]:
-        return [z.__dict__ for z in self._zaznamy]
+        with self._lock:
+            return [z.__dict__ for z in self._zaznamy]

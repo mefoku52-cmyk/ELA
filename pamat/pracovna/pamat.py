@@ -1,6 +1,7 @@
 """Pracovná pamäť s obmedzenou kapacitou."""
 from __future__ import annotations
 
+import threading
 from collections import OrderedDict
 from typing import Any
 
@@ -13,7 +14,10 @@ class PracovnaPamat(RozhraniePracovnejPamate):
     def __init__(self, kapacita: int = 50) -> None:
         self.kapacita = max(1, int(kapacita))
         self._zaznamy: OrderedDict[str, ZaznamPamate] = OrderedDict()
-        self._kontext: dict[str, Any] = {}
+        # Kontext je oddelený podľa relácie, aby nedochádzalo k úniku medzi reláciami.
+        self._kontexty: dict[str, dict[str, Any]] = {}
+        self._globalny_kontext: dict[str, Any] = {}
+        self._lock = threading.RLock()
 
     def _uvolni(self) -> None:
         while len(self._zaznamy) > self.kapacita:
@@ -33,21 +37,25 @@ class PracovnaPamat(RozhraniePracovnejPamate):
                 korelacny_identifikator=zaznam.korelacny_identifikator,
                 aktivny=zaznam.aktivny,
             )
-        self._zaznamy[zaznam.identifikator] = zaznam
-        self._zaznamy.move_to_end(zaznam.identifikator)
-        self._uvolni()
+        with self._lock:
+            self._zaznamy[zaznam.identifikator] = zaznam
+            self._zaznamy.move_to_end(zaznam.identifikator)
+            self._uvolni()
         return zaznam
 
     def nacitaj(self, identifikator: str) -> ZaznamPamate | None:
-        z = self._zaznamy.get(identifikator)
-        if z:
-            self._zaznamy.move_to_end(identifikator)
-        return z
+        with self._lock:
+            z = self._zaznamy.get(identifikator)
+            if z:
+                self._zaznamy.move_to_end(identifikator)
+            return z
 
     def vyhladaj(self, dotaz: str, limit: int = 10, **filtre: Any) -> VysledokVyhladavania:
         q = (dotaz or "").lower()
         vysledky = []
-        for z in reversed(self._zaznamy.values()):
+        with self._lock:
+            zaznamy = list(self._zaznamy.values())
+        for z in reversed(zaznamy):
             if not z.aktivny:
                 continue
             if q and q not in z.obsah.lower():
@@ -63,22 +71,55 @@ class PracovnaPamat(RozhraniePracovnejPamate):
                 break
         return VysledokVyhladavania(zaznamy=vysledky, pocet=len(vysledky))
 
-    def nastav_kontext(self, kluc: str, hodnota: Any) -> None:
-        self._kontext[kluc] = hodnota
+    def _kluc_relacie(self, relacia_id: str | None) -> str:
+        return relacia_id or "_global"
 
-    def ziskaj_kontext(self, kluc: str, predvolene: Any = None) -> Any:
-        return self._kontext.get(kluc, predvolene)
+    def nastav_kontext(self, kluc: str, hodnota: Any, relacia_id: str | None = None) -> None:
+        rid = self._kluc_relacie(relacia_id)
+        with self._lock:
+            self._kontexty.setdefault(rid, {})[kluc] = hodnota
+            if rid == "_global":
+                self._globalny_kontext[kluc] = hodnota
 
-    def vymaz_kontext(self) -> None:
-        self._kontext.clear()
+    def ziskaj_kontext(self, kluc: str, predvolene: Any = None, relacia_id: str | None = None) -> Any:
+        with self._lock:
+            return self._kontexty.get(self._kluc_relacie(relacia_id), {}).get(kluc, predvolene)
+
+    def vymaz_kontext(self, relacia_id: str | None = None) -> None:
+        """Vymaže kontext. Bez relacia_id vymaže iba globálny kontext, nie relácie."""
+        with self._lock:
+            if relacia_id is None:
+                self._kontexty.pop("_global", None)
+                self._globalny_kontext.clear()
+                return
+            rid = self._kluc_relacie(relacia_id)
+            self._kontexty.pop(rid, None)
+            if rid == "_global":
+                self._globalny_kontext.clear()
+
+    def vymaz_vsetky_kontexty(self) -> None:
+        """Explicitné vymazanie všetkých kontextov vrátane relácií."""
+        with self._lock:
+            self._kontexty.clear()
+            self._globalny_kontext.clear()
+
+    def kontext_pre_relaciu(self, relacia_id: str | None = None) -> dict[str, Any]:
+        with self._lock:
+            if relacia_id is None:
+                return dict(self._globalny_kontext)
+            return dict(self._kontexty.get(self._kluc_relacie(relacia_id), {}))
 
     @property
     def kontext(self) -> dict[str, Any]:
-        return dict(self._kontext)
+        # Spätná kompatibilita: globálny kontext bez relácie.
+        with self._lock:
+            return dict(self._globalny_kontext)
 
     @property
     def velkost(self) -> int:
-        return len(self._zaznamy)
+        with self._lock:
+            return len(self._zaznamy)
 
     def vycisti(self) -> None:
-        self._zaznamy.clear()
+        with self._lock:
+            self._zaznamy.clear()

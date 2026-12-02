@@ -102,5 +102,17 @@
     "Úspešné testy nepotvrdzujú automaticky všetky produkčné scenáre."
   ],
   "historical_notice": "Historický audit z 2026-10-23. Jeho PASS výsledok a 29 testov sa nevzťahujú na aktuálny HEAD; pozri aktuálny záverečný audit z 2026-11-29.",
-  "valid_for_current_head": false
+  "valid_for_current_head": false,
+  "merge_candidate_verification": {
+    "date_utc": "2026-12-02",
+    "target": "main",
+    "source_branch": "work/autonomy-virtual-world",
+    "command": "python -m pytest -q",
+    "passed": 329,
+    "failed": 0,
+    "scope": "Kanonická pytest sada; samostatné benchmarky ani nepokryté produkčné scenáre tým nie sú potvrdené.",
+    "regression": "testy/integracne/test_citanie_obsah_null.py",
+    "historical_audit_unchanged": true,
+    "valid_for_merge_candidate": true
+  }
 }

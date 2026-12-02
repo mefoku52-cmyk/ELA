@@ -1,0 +1,7 @@
+ELA AV0.1 - Realny report testov
+Cas UTC: 2026-11-29T15:10:20.682727+00:00
+Prikaz: /data/data/com.termux/files/usr/bin/python -m pytest -q
+Navratovy kod: 0
+Suhrn: 263 passed (odvodene z collected=263, exit_code=0)
+Odvodene: True
+Nekompletne: False

@@ -15,6 +15,7 @@ Kľúčové charakteristiky:
 
 from __future__ import annotations
 
+import threading
 from collections import defaultdict, deque
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Set, Tuple
@@ -110,9 +111,11 @@ class KauzálnyModul:
         self.udalosti = udalosti or SberacUdalosti()
         self.hypoteticky_modul: Optional[HypotetickyModul] = None
         self._pozorovanie_história: deque = deque(maxlen=20)
+        self._lock = threading.RLock()
 
     def set_hypoteticky_modul(self, modul: HypotetickyModul) -> None:
-        self.hypoteticky_modul = modul
+        with self._lock:
+            self.hypoteticky_modul = modul
 
     def zaznam_udalosti(self, identifikator: str, typ: str, popis: str, exponent: float = 1.0) -> None:
         """Zaznamene novú udalosť do kauzálneho modelu."""
@@ -122,43 +125,42 @@ class KauzálnyModul:
             popis=popis,
             exponent=exponent,
         )
-        self.kauzálny_model.pridaj_uzol(uzol)
-        self._pozorovanie_história.append({
-            "identifikator": identifikator,
-            "typ": typ,
-            "popis": popis,
-            "čas": novy_id("time"),
-        })
+        with self._lock:
+            self.kauzálny_model.pridaj_uzol(uzol)
+            self._pozorovanie_história.append({
+                "identifikator": identifikator,
+                "typ": typ,
+                "popis": popis,
+                "čas": novy_id("time"),
+            })
 
     def navrhn_príčinu(self, efektný_uzol: str, kandidáti: list[str]) -> Optional[str]:
         """Navrhol primárnu príčinu pre daný efektný uzol z kandidátov."""
         if not kandidáti:
             return None
 
-        # Výpočet sila príčiny pre každého kandidáta
-        najlepsie_príčina: Optional[str] = None
-        najlepšia_hodnota: float = -1.0
+        with self._lock:
+            # Výpočet sila príčiny pre každého kandidáta
+            najlepsie_príčina: Optional[str] = None
+            najlepšia_hodnota: float = -1.0
 
-        for kandidát in kandidáti:
-            # Získanie hranky zo zdroja na efektívny uzol
-            hranka_identifikator = novy_id("causal_link")
-            if hranka_identifikator in self.kauzálny_model.hrany:
-                existujúca_hranka = self.kauzálny_model.hrany[hranka_identifikator]
-                sila = max(existujúca_hranka.sila, 0.5)  # Minimálna síla
-            else:
-                sila = 0.5  # Predvolená predpokladaná síla
+            for kandidát in kandidáti:
+                sila = 0.5
+                for hranka in self.kauzálny_model.hrany.values():
+                    if hranka.zdroj.identifikator == kandidát and hranka.cieľ.identifikator == efektný_uzol:
+                        sila = max(sila, float(hranka.sila))
+                if sila > najlepšia_hodnota:
+                    najlepšia_hodnota = sila
+                    najlepsie_príčina = kandidát
 
-            if sila > najlepšia_hodnota:
-                najlepšia_hodnota = sila
-                najlepsie_príčina = kandidát
-
-        return najlepsie_príčina
+            return najlepsie_príčina
 
     def get_kauzálny_prehled(self) -> dict:
         """Vrátí prehľad celého kauzálneho modelu."""
-        return {
-            "počet_uzlov": len(self.kauzálny_model.uzly),
-            "počet_hran": len(self.kauzálny_model.hrany),
-            "uzly": {k: {"typ": u.typ, "popis": u.popis, "exponent": u.exponent} for k, u in self.kauzálny_model.uzly.items()},
-            "hrany": {k: {"sila": h.sila, "smer": h.smer, "poznamek": h.poznamek, "popis": h.popis} for k, h in self.kauzálny_model.hrany.items()},
-        }
+        with self._lock:
+            return {
+                "počet_uzlov": len(self.kauzálny_model.uzly),
+                "počet_hran": len(self.kauzálny_model.hrany),
+                "uzly": {k: {"typ": u.typ, "popis": u.popis, "exponent": u.exponent} for k, u in self.kauzálny_model.uzly.items()},
+                "hrany": {k: {"sila": h.sila, "smer": h.smer, "poznamek": h.poznamek, "popis": h.popis} for k, h in self.kauzálny_model.hrany.items()},
+            }

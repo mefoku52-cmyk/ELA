@@ -1,0 +1,3 @@
+/data/data/com.termux/files/home/ELA-AV0.1/reporty/vysledky_testov.txt
+/data/data/com.termux/files/home/ELA-AV0.1/reporty/vysledky_testov.json
+263 passed (odvodene z collected=263, exit_code=0)

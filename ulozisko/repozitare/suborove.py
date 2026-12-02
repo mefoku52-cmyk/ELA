@@ -1,326 +1,437 @@
 from __future__ import annotations
 
-import copy
+import fcntl
 import json
 import os
 import shutil
 import tempfile
 import threading
 from contextlib import contextmanager
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterator
 
-from pamat.rozhranie.modely import ZaznamPamate
+from jadro.spolocne.kontrakty import novy_id, teraz_iso
+from pamat.rozhranie.modely import TypPamate, VysledokVyhladavania, ZaznamPamate
 
 
 class ChybaUloziskaPamate(Exception):
-    """Chyba pri čítaní alebo ukladaní dlhodobej pamäte."""
+    """Chyba pri práci s perzistentným úložiskom pamäte."""
 
 
-_LOCKS_GUARD = threading.Lock()
-_LOCKS: dict[str, threading.RLock] = {}
+class _ReentrantFileLock:
+    """Procesne-reentrantný lock: RLock v procese + flock medzi procesmi."""
+
+    def __init__(self, lock_cesta: Path) -> None:
+        self.lock_cesta = Path(lock_cesta)
+        self._rlock = threading.RLock()
+        self._fd: int | None = None
+        self._count = 0
+
+    @contextmanager
+    def uzamknute(self) -> Iterator[None]:
+        self.lock_cesta.parent.mkdir(parents=True, exist_ok=True)
+        with self._rlock:
+            if self._count == 0:
+                fd = os.open(str(self.lock_cesta), os.O_CREAT | os.O_RDWR)
+                try:
+                    fcntl.flock(fd, fcntl.LOCK_EX)
+                except Exception:
+                    os.close(fd)
+                    raise
+                self._fd = fd
+            self._count += 1
+            try:
+                yield
+            finally:
+                self._count -= 1
+                if self._count == 0 and self._fd is not None:
+                    try:
+                        fcntl.flock(self._fd, fcntl.LOCK_UN)
+                    finally:
+                        os.close(self._fd)
+                        self._fd = None
+
+    def acquire(self, *args, **kwargs):
+        self.lock_cesta.parent.mkdir(parents=True, exist_ok=True)
+        self._rlock.acquire()
+        try:
+            if self._count == 0:
+                fd = os.open(str(self.lock_cesta), os.O_CREAT | os.O_RDWR)
+                try:
+                    fcntl.flock(fd, fcntl.LOCK_EX)
+                except Exception:
+                    os.close(fd)
+                    self._rlock.release()
+                    raise
+                self._fd = fd
+            self._count += 1
+            return True
+        except Exception:
+            return False
+
+    def release(self):
+        try:
+            self._count -= 1
+            if self._count <= 0:
+                self._count = 0
+                if self._fd is not None:
+                    try:
+                        fcntl.flock(self._fd, fcntl.LOCK_UN)
+                    finally:
+                        os.close(self._fd)
+                        self._fd = None
+        finally:
+            self._rlock.release()
+
+    def __enter__(self):
+        self.acquire()
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        self.release()
+        return False
 
 
-def _lock_pre(cesta: Path) -> threading.RLock:
-    key = str(cesta.resolve())
-    with _LOCKS_GUARD:
-        return _LOCKS.setdefault(key, threading.RLock())
+_LOCKY: dict[str, _ReentrantFileLock] = {}
+_LOCKY_GUARD = threading.Lock()
 
 
-def _teraz() -> str:
-    return datetime.now(timezone.utc).isoformat()
-
-
-def _ako_zaznam(data: dict[str, Any]) -> ZaznamPamate:
-    return ZaznamPamate(
-        identifikator=str(data.get("identifikator", "")),
-        typ=str(data.get("typ", "")),
-        obsah=str(data.get("obsah", "")),
-        metadata=dict(data.get("metadata") or {}),
-        povod=str(data.get("povod", "neznamy")),
-        doveryhodnost=float(data.get("doveryhodnost", 0.5)),
-        cas_vytvorenia=str(data.get("cas_vytvorenia") or _teraz()),
-        cas_aktualizacie=str(data.get("cas_aktualizacie") or _teraz()),
-        korelacny_identifikator=data.get("korelacny_identifikator"),
-        aktivny=bool(data.get("aktivny", True)),
-    )
-
-
-class VyhladajVysledok:
-    """Výsledok vyhľadávania v dlhodobej pamäti."""
-
-    def __init__(self, zaznamy: list[ZaznamPamate] | None = None):
-        self.zaznamy = zaznamy or []
-        self.pocet = len(self.zaznamy)
+def _lock_pre_cestu(lock_cesta: Path) -> _ReentrantFileLock:
+    k = str(lock_cesta.resolve())
+    with _LOCKY_GUARD:
+        lock = _LOCKY.get(k)
+        if lock is None:
+            lock = _ReentrantFileLock(lock_cesta)
+            _LOCKY[k] = lock
+        return lock
 
 
 class SuboroveUlozisko:
-    """Kompatibilná vrstva nad dátami repozitára."""
-
-    def __init__(self, data: dict[str, dict[str, Any]], uloz: Callable[[Callable[[dict[str, Any]], Any] | None], Any] | None = None) -> None:
-        self._data = data
-        self._uloz_callback = uloz
-
-    def uloz(self, z: Any) -> None:
-        if isinstance(z, ZaznamPamate):
-            ident = z.identifikator
-            record = z.ako_slovnik()
-        else:
-            ident = str(z.get("identifikator") or "")
-            if not ident:
-                raise ValueError("identifikator_required")
-            record = copy.deepcopy(z)
-        if self._uloz_callback:
-            self._uloz_callback(lambda wrapper: wrapper["zaznamy"].__setitem__(ident, copy.deepcopy(record)))
-        else:
-            self._data[ident] = record
-
-    def uprav_atomicky(self, funkcia: Callable[[dict[str, Any]], Any]) -> Any:
-        if not self._uloz_callback:
-            raise ChybaUloziskaPamate("atomic_update_unavailable")
-        return self._uloz_callback(funkcia)
-
-    # Zachovanie starej chybne pomenovanej metódy kvôli spätnej kompatibilite.
-    upgrad_atomicky = uprav_atomicky
-
-
-class DlhodobaPamatRepo:
-    """Dlhodobá JSON pamäť s atomickým zápisom a obnovou zo zálohy."""
+    """Bezpečné súborové úložisko s atomickým zápisom a lockom."""
 
     def __init__(self, cesta: str | Path) -> None:
         self.cesta = Path(cesta)
         self.cesta.parent.mkdir(parents=True, exist_ok=True)
-        self.zaloha = self.cesta.with_suffix(self.cesta.suffix + ".bak")
-        self._lock = _lock_pre(self.cesta)
-        self._data = self._nacitaj_disk()
+        self.lock_cesta = self.cesta.with_suffix(self.cesta.suffix + ".lock")
+        self._lock = _lock_pre_cestu(self.lock_cesta)
+        self._data: dict[str, Any] = {"zaznamy": {}}
+        self.nacitaj_zo_suboru()
 
     @contextmanager
-    def _zamknute(self) -> Iterator[None]:
-        with self._lock:
-            lock_path = self.cesta.with_suffix(self.cesta.suffix + ".lock")
-            lock_path.parent.mkdir(parents=True, exist_ok=True)
-            with lock_path.open("a+b") as lock_file:
-                try:
-                    import fcntl
-                    fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
-                except ImportError:
-                    pass
-                try:
-                    yield
-                finally:
-                    try:
-                        import fcntl
-                        fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
-                    except ImportError:
-                        pass
-
-    @staticmethod
-    def _dekoduj(raw: str, cesta: Path) -> dict[str, dict[str, Any]]:
-        try:
-            loaded = json.loads(raw)
-        except (json.JSONDecodeError, UnicodeDecodeError) as exc:
-            raise ChybaUloziskaPamate(f"poškodený_json:{cesta}") from exc
-        if not isinstance(loaded, dict):
-            raise ChybaUloziskaPamate(f"neplatny_format:{cesta}")
-        records = loaded.get("zaznamy") if "zaznamy" in loaded else loaded
-        if not isinstance(records, dict):
-            raise ChybaUloziskaPamate(f"neplatne_zaznamy:{cesta}")
-        if any(not isinstance(v, dict) for v in records.values()):
-            raise ChybaUloziskaPamate(f"neplatny_zaznam:{cesta}")
-        return copy.deepcopy(records)
-
-    def _nacitaj_disk(self) -> dict[str, dict[str, Any]]:
-        with self._zamknute():
-            if not self.cesta.exists():
-                return {}
-            try:
-                return self._dekoduj(self.cesta.read_text(encoding="utf-8"), self.cesta)
-            except (ChybaUloziskaPamate, OSError) as primary_error:
-                if not self.zaloha.is_file():
-                    raise ChybaUloziskaPamate(f"nacitanie_zlyhalo:{self.cesta}") from primary_error
-                try:
-                    records = self._dekoduj(self.zaloha.read_text(encoding="utf-8"), self.zaloha)
-                except (ChybaUloziskaPamate, OSError) as backup_error:
-                    raise ChybaUloziskaPamate(f"hlavny_subor_aj_zaloha_poskodene:{self.cesta}") from backup_error
-                self._zapis_disk(records, make_backup=False)
-                return records
-
-    def _nacitaj_aktualne(self) -> dict[str, dict[str, Any]]:
-        if not self.cesta.exists():
-            return {}
-        return self._dekoduj(self.cesta.read_text(encoding="utf-8"), self.cesta)
-
-    def _zapis_disk(self, records: dict[str, dict[str, Any]], *, make_backup: bool = True) -> None:
-        self.cesta.parent.mkdir(parents=True, exist_ok=True)
-        fd, temp_name = tempfile.mkstemp(prefix=f".{self.cesta.name}.", suffix=".tmp", dir=self.cesta.parent)
-        try:
-            with os.fdopen(fd, "w", encoding="utf-8") as stream:
-                json.dump({"zaznamy": records}, stream, ensure_ascii=False, indent=2, sort_keys=True)
-                stream.flush()
-                os.fsync(stream.fileno())
-            if make_backup:
-                if self.cesta.is_file():
-                    shutil.copy2(self.cesta, self.zaloha)
-                else:
-                    shutil.copy2(temp_name, self.zaloha)
-            os.replace(temp_name, self.cesta)
-            try:
-                dir_fd = os.open(self.cesta.parent, os.O_RDONLY)
-                try:
-                    os.fsync(dir_fd)
-                finally:
-                    os.close(dir_fd)
-            except OSError:
-                pass
-        finally:
-            try:
-                os.unlink(temp_name)
-            except FileNotFoundError:
-                pass
+    def uzamknute(self) -> Iterator[None]:
+        with self._lock.uzamknute():
+            yield
 
     @property
-    def _ulozisko(self) -> SuboroveUlozisko:
-        def save_or_update(mutator: Callable[[dict[str, Any]], Any] | None = None) -> Any:
-            with self._zamknute():
-                current = self._nacitaj_aktualne()
-                candidate = copy.deepcopy(current)
-                result = None
-                if mutator is not None:
-                    result = mutator({"zaznamy": candidate})
-                self._zapis_disk(candidate)
-                self._data = candidate
-                return result
-        return SuboroveUlozisko(self._data, uloz=save_or_update)
+    def zamok(self):
+        return self._lock
 
-    @_ulozisko.setter
-    def _ulozisko(self, value: SuboroveUlozisko) -> None:
-        incoming = value._data if hasattr(value, "_data") else value
-        if isinstance(incoming, dict) and "zaznamy" in incoming:
-            incoming = incoming["zaznamy"]
-        if not isinstance(incoming, dict):
-            raise TypeError("invalid_storage_data")
-        self._data = copy.deepcopy(incoming)
-        with self._zamknute():
-            self._zapis_disk(self._data)
+    def _zapis_atomicky(self, data: dict[str, Any]) -> None:
+        self.cesta.parent.mkdir(parents=True, exist_ok=True)
+        fd, tmp_name = tempfile.mkstemp(
+            prefix=self.cesta.name + ".",
+            suffix=".tmp",
+            dir=str(self.cesta.parent),
+        )
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                json.dump(data, f, ensure_ascii=False, indent=2)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(tmp_name, self.cesta)
+            self._fsync_dir(self.cesta.parent)
+        except Exception:
+            try:
+                os.close(fd)
+            except Exception:
+                pass
+            try:
+                if os.path.exists(tmp_name):
+                    os.unlink(tmp_name)
+            except Exception:
+                pass
+            raise
+        bak = self.cesta.with_suffix(self.cesta.suffix + ".bak")
+        try:
+            self._kopiruj_atomicky(self.cesta, bak)
+        except Exception:
+            # záloha je best-effort, hlavné dáta sú už zapísané
+            pass
 
-    def _zmen(self, mutator: Callable[[dict[str, dict[str, Any]]], Any]) -> Any:
-        with self._zamknute():
-            current = self._nacitaj_aktualne()
-            candidate = copy.deepcopy(current)
-            result = mutator(candidate)
-            self._zapis_disk(candidate)
-            self._data = candidate
-            return result
+    def _kopiruj_atomicky(self, src: Path, dst: Path) -> None:
+        fd, tmp_name = tempfile.mkstemp(prefix=dst.name + ".", suffix=".tmp", dir=str(dst.parent))
+        try:
+            with os.fdopen(fd, "wb") as f:
+                with src.open("rb") as sf:
+                    shutil.copyfileobj(sf, f)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(tmp_name, dst)
+            self._fsync_dir(dst.parent)
+        except Exception:
+            try:
+                os.close(fd)
+            except Exception:
+                pass
+            try:
+                if os.path.exists(tmp_name):
+                    os.unlink(tmp_name)
+            except Exception:
+                pass
+            raise
 
-    @staticmethod
-    def _normalizuj_zaznam(z: Any) -> dict[str, Any]:
-        if isinstance(z, ZaznamPamate):
-            return z.ako_slovnik()
-        if isinstance(z, dict):
-            return copy.deepcopy(z)
-        if hasattr(z, "ako_slovnik"):
-            return z.ako_slovnik()
-        raise TypeError("unsupported_memory_record")
+    def _fsync_dir(self, path: Path) -> None:
+        try:
+            dfd = os.open(str(path), os.O_DIRECTORY)
+            try:
+                os.fsync(dfd)
+            finally:
+                os.close(dfd)
+        except Exception:
+            pass
+
+    def _nacitaj_json(self, cesta: Path) -> dict[str, Any]:
+        with cesta.open("r", encoding="utf-8") as f:
+            data = json.load(f)
+        if isinstance(data, dict) and "zaznamy" in data and isinstance(data["zaznamy"], dict):
+            return data
+        if isinstance(data, dict):
+            looks_like_records = bool(data) and all(isinstance(v, dict) for v in data.values())
+            if looks_like_records and "zaznamy" not in data:
+                return {"zaznamy": data}
+            if "zaznamy" not in data:
+                return {"zaznamy": {}}
+        raise ChybaUloziskaPamate(f"Neplatný formát úložiska: {cesta}")
+
+    def _nacitaj_zo_suboru_bez_locku(self) -> dict[str, Any]:
+        if not self.cesta.exists():
+            self._data = {"zaznamy": {}}
+            return self._data
+        bak = self.cesta.with_suffix(self.cesta.suffix + ".bak")
+        try:
+            self._data = self._nacitaj_json(self.cesta)
+            return self._data
+        except Exception as e:
+            if bak.exists():
+                try:
+                    data = self._nacitaj_json(bak)
+                    self._zapis_atomicky(data)
+                    self._data = data
+                    return self._data
+                except Exception:
+                    pass
+            raise ChybaUloziskaPamate(f"Poškodené úložisko pamäte: {e}") from e
+
+    def nacitaj_zo_suboru(self) -> dict[str, Any]:
+        with self.uzamknute():
+            return self._nacitaj_zo_suboru_bez_locku()
+
+    def uloz_do_suboru(self, data: dict[str, Any] | None = None) -> None:
+        with self.uzamknute():
+            if data is not None:
+                self._data = data
+            payload = self._data if isinstance(self._data, dict) else {"zaznamy": {}}
+            if "zaznamy" not in payload or not isinstance(payload["zaznamy"], dict):
+                payload = {"zaznamy": {}}
+            self._zapis_atomicky(payload)
+            self._data = payload
+
+    def nacitaj(self) -> dict[str, Any]:
+        with self.uzamknute():
+            data = self._nacitaj_zo_suboru_bez_locku()
+            return json.loads(json.dumps(data, ensure_ascii=False))
+
+    def uloz(self, zaznam: ZaznamPamate) -> None:
+        """Kompatibilný záznamový zápis cez atomické úložisko."""
+        raw = zaznam.ako_slovnik()
+        ident = str(raw.get("identifikator") or "")
+        if not ident:
+            raise ValueError("identifikator_zaznamu_chyba")
+        with self.uzamknute():
+            data = self._nacitaj_zo_suboru_bez_locku()
+            data.setdefault("zaznamy", {})[ident] = raw
+            self._zapis_atomicky(data)
+            self._data = data
+
+    def uprav_atomicky(self, mutacia: Callable[[dict[str, Any]], Any]) -> Any:
+        with self.uzamknute():
+            data = self._nacitaj_zo_suboru_bez_locku()
+            if "zaznamy" not in data or not isinstance(data["zaznamy"], dict):
+                data = {"zaznamy": {}}
+            vysledok = mutacia(data)
+            json.dumps(data, ensure_ascii=False)
+            self._zapis_atomicky(data)
+            self._data = data
+            return vysledok
+
+    def upgrad_atomicky(self, funkcia: Callable[[dict[str, Any]], Any]) -> Any:
+        return self.uprav_atomicky(funkcia)
+
+    @property
+    def data(self) -> dict[str, Any]:
+        return self.nacitaj()
+
+
+class DlhodobaPamatRepo:
+    """Repozitár dlhodobej pamäte s bezpečnou perzistenciou."""
+
+    def __init__(self, cesta: str | Path) -> None:
+        self.cesta = Path(cesta)
+        self._ulozisko = SuboroveUlozisko(self.cesta)
+
+    def _ako_zaznam(self, data: dict[str, Any]) -> ZaznamPamate:
+        if not isinstance(data, dict):
+            raise ChybaUloziskaPamate("Neplatný záznam pamäte")
+        return ZaznamPamate(
+            identifikator=str(data.get("identifikator") or novy_id("lm")),
+            typ=str(data.get("typ") or TypPamate.SEMANTICKA.value),
+            obsah=str(data.get("obsah") or ""),
+            metadata=dict(data.get("metadata") or {}),
+            povod=str(data.get("povod") or "neznamy"),
+            doveryhodnost=float(data.get("doveryhodnost", 0.5)),
+            cas_vytvorenia=str(data.get("cas_vytvorenia") or teraz_iso()),
+            cas_aktualizacie=str(data.get("cas_aktualizacie") or teraz_iso()),
+            korelacny_identifikator=data.get("korelacny_identifikator"),
+            aktivny=bool(data.get("aktivny", True)),
+        )
+
+    def _najdi_duplikat(self, zaznamy: dict[str, Any], z: ZaznamPamate) -> str | None:
+        for ident, raw in zaznamy.items():
+            if not isinstance(raw, dict):
+                continue
+            if not bool(raw.get("aktivny", True)):
+                continue
+            if str(raw.get("typ", "")) == z.typ and str(raw.get("obsah", "")) == z.obsah:
+                return str(ident)
+        return None
+
+    def uloz(self, zaznam: ZaznamPamate) -> ZaznamPamate:
+        def mut(data: dict[str, Any]) -> ZaznamPamate:
+            zaznamy = data.setdefault("zaznamy", {})
+            exist_id = self._najdi_duplikat(zaznamy, zaznam)
+            if exist_id and exist_id in zaznamy:
+                raw = dict(zaznamy[exist_id])
+                raw["doveryhodnost"] = max(float(raw.get("doveryhodnost", 0.5)), float(zaznam.doveryhodnost))
+                meta = dict(raw.get("metadata") or {})
+                for k, v in dict(zaznam.metadata or {}).items():
+                    meta.setdefault(k, v)
+                raw["metadata"] = meta
+                raw["povod"] = raw.get("povod") or zaznam.povod
+                raw["cas_aktualizacie"] = teraz_iso()
+                if zaznam.korelacny_identifikator:
+                    raw["korelacny_identifikator"] = zaznam.korelacny_identifikator
+                zaznamy[exist_id] = raw
+                return self._ako_zaznam(raw)
+
+            ident = zaznam.identifikator or novy_id("lm")
+            raw = zaznam.ako_slovnik()
+            raw["identifikator"] = ident
+            raw.setdefault("cas_vytvorenia", teraz_iso())
+            raw["cas_aktualizacie"] = teraz_iso()
+            raw.setdefault("aktivny", True)
+            zaznamy[ident] = raw
+            return self._ako_zaznam(raw)
+
+        return self._ulozisko.uprav_atomicky(mut)
+
+    def vyhladaj_idempotentny_vysledok(self, idempotency_key: str) -> ZaznamPamate | None:
+        """Presne vyhľadá starý idempotency záznam bez textového limitu."""
+        with self._ulozisko.uzamknute():
+            data = self._ulozisko._nacitaj_zo_suboru_bez_locku()
+            for raw in data.get("zaznamy", {}).values():
+                if not isinstance(raw, dict) or not bool(raw.get("aktivny", True)):
+                    continue
+                metadata = raw.get("metadata") or {}
+                if (
+                    isinstance(metadata, dict)
+                    and metadata.get("typ_zaznamu") == "idempotentny_vysledok"
+                    and str(metadata.get("idempotency_key")) == str(idempotency_key)
+                ):
+                    return self._ako_zaznam(raw)
+        return None
 
     def nacitaj(self, identifikator: str) -> ZaznamPamate | None:
-        with self._zamknute():
-            data = self._nacitaj_aktualne().get(identifikator)
-            self._data = self._nacitaj_aktualne()
-        if not data or "obsah" not in data:
-            return None
-        return _ako_zaznam(data)
+        with self._ulozisko.uzamknute():
+            data = self._ulozisko._nacitaj_zo_suboru_bez_locku()
+            raw = data.get("zaznamy", {}).get(identifikator)
+            if not isinstance(raw, dict):
+                return None
+            return self._ako_zaznam(raw)
 
-    def uloz(self, z: Any) -> ZaznamPamate:
-        incoming = self._normalizuj_zaznam(z)
-        ident = str(incoming.get("identifikator") or "")
-        if not ident:
-            raise ValueError("identifikator_required")
-        typ = str(incoming.get("typ", ""))
-        obsah = str(incoming.get("obsah", ""))
-
-        def mutate(records: dict[str, dict[str, Any]]) -> str:
-            for old_id, old in records.items():
-                if old.get("typ") == typ and old.get("obsah") == obsah and old.get("aktivny", True):
-                    merged = dict(old)
-                    merged.update(incoming)
-                    merged["identifikator"] = old_id
-                    merged["cas_vytvorenia"] = old.get("cas_vytvorenia", incoming.get("cas_vytvorenia", _teraz()))
-                    merged["cas_aktualizacie"] = _teraz()
-                    records[old_id] = merged
-                    return old_id
-            incoming.setdefault("cas_vytvorenia", _teraz())
-            incoming["cas_aktualizacie"] = _teraz()
-            incoming.setdefault("aktivny", True)
-            records[ident] = incoming
-            return ident
-
-        stored_id = self._zmen(mutate)
-        record = self.nacitaj(stored_id)
-        assert record is not None
-        return record
-
-    def zapis(self, udalost: Any) -> Any:
-        data = self._normalizuj_zaznam(udalost)
-        ident = str(data.get("identifikator") or "")
-        if not ident:
-            raise ValueError("identifikator_required")
-        self._zmen(lambda records: records.__setitem__(ident, data))
-        return udalost
-
-    def vyhladaj(self, dotaz: str, limit: int = 5, typ: str | None = None) -> VyhladajVysledok:
-        if limit < 0:
-            raise ValueError("limit_must_be_nonnegative")
-        query = (dotaz or "").casefold().strip()
-        with self._zamknute():
-            records = self._nacitaj_aktualne()
-            self._data = records
-        found: list[ZaznamPamate] = []
-        for data in records.values():
-            if not data.get("aktivny", True):
-                continue
-            if typ is not None and str(data.get("typ", "")).casefold() != typ.casefold():
-                continue
-            haystack = json.dumps(data, ensure_ascii=False, sort_keys=True).casefold()
-            if query and query not in haystack:
-                continue
-            if "obsah" in data:
-                found.append(_ako_zaznam(data))
-        return VyhladajVysledok(found[:limit])
+    def vyhladaj(self, dotaz: str = "", limit: int = 10, typ: str | None = None) -> VysledokVyhladavania:
+        with self._ulozisko.uzamknute():
+            data = self._ulozisko._nacitaj_zo_suboru_bez_locku()
+            q = (dotaz or "").lower().strip()
+            vysledky: list[ZaznamPamate] = []
+            for raw in data.get("zaznamy", {}).values():
+                if not isinstance(raw, dict):
+                    continue
+                z = self._ako_zaznam(raw)
+                if not z.aktivny:
+                    continue
+                if typ and z.typ != typ:
+                    continue
+                if q and q not in z.obsah.lower() and q not in json.dumps(z.metadata, ensure_ascii=False).lower():
+                    continue
+                vysledky.append(z)
+                if len(vysledky) >= max(0, int(limit)):
+                    break
+            return VysledokVyhladavania(zaznamy=vysledky, pocet=len(vysledky))
 
     def aktualizuj(self, identifikator: str, **zmeny: Any) -> ZaznamPamate | None:
-        allowed = {"typ", "obsah", "metadata", "povod", "doveryhodnost", "korelacny_identifikator", "aktivny"}
-        unknown = set(zmeny) - allowed
-        if unknown:
-            raise ValueError(f"unsupported_fields:{','.join(sorted(unknown))}")
+        def mut(data: dict[str, Any]) -> ZaznamPamate | None:
+            zaznamy = data.setdefault("zaznamy", {})
+            raw = zaznamy.get(identifikator)
+            if not isinstance(raw, dict):
+                return None
+            raw = dict(raw)
+            if "metadata" in zmeny and isinstance(zmeny["metadata"], dict):
+                raw["metadata"] = dict(zmeny.pop("metadata"))
+            for k, v in zmeny.items():
+                if k in {"obsah", "typ", "povod", "korelacny_identifikator", "aktivny"}:
+                    raw[k] = v
+                elif k == "doveryhodnost":
+                    raw[k] = float(v)
+                elif k == "metadata" and isinstance(v, dict):
+                    raw["metadata"] = dict(v)
+            raw["cas_aktualizacie"] = teraz_iso()
+            zaznamy[identifikator] = raw
+            return self._ako_zaznam(raw)
 
-        def mutate(records: dict[str, dict[str, Any]]) -> bool:
-            data = records.get(identifikator)
-            if not data:
-                return False
-            data.update(copy.deepcopy(zmeny))
-            data["cas_aktualizacie"] = _teraz()
-            return True
-
-        if not self._zmen(mutate):
-            return None
-        return self.nacitaj(identifikator)
+        return self._ulozisko.uprav_atomicky(mut)
 
     def deaktivuj(self, identifikator: str, dovod: str = "") -> bool:
-        def mutate(records: dict[str, dict[str, Any]]) -> bool:
-            data = records.get(identifikator)
-            if not data:
+        def mut(data: dict[str, Any]) -> bool:
+            zaznamy = data.setdefault("zaznamy", {})
+            raw = zaznamy.get(identifikator)
+            if not isinstance(raw, dict):
                 return False
-            data["aktivny"] = False
-            metadata = dict(data.get("metadata") or {})
-            metadata["dovod_deaktivacie"] = dovod
-            data["metadata"] = metadata
-            data["cas_aktualizacie"] = _teraz()
+            raw = dict(raw)
+            raw["aktivny"] = False
+            meta = dict(raw.get("metadata") or {})
+            if dovod:
+                meta["dovod_deaktivacie"] = dovod
+            raw["metadata"] = meta
+            raw["cas_aktualizacie"] = teraz_iso()
+            zaznamy[identifikator] = raw
             return True
-        return bool(self._zmen(mutate))
 
-    def vyhladaj_podle_identifikatora(self, identifikator: str) -> ZaznamPamate | None:
+        return bool(self._ulozisko.uprav_atomicky(mut))
+
+    def vymaz(self, identifikator: str) -> bool:
+        def mut(data: dict[str, Any]) -> bool:
+            zaznamy = data.setdefault("zaznamy", {})
+            if identifikator in zaznamy:
+                del zaznamy[identifikator]
+                return True
+            return False
+
+        return bool(self._ulozisko.uprav_atomicky(mut))
+
+    @property
+    def _data(self) -> dict[str, Any]:
+        with self._ulozisko.uzamknute():
+            return self._ulozisko._nacitaj_zo_suboru_bez_locku().get("zaznamy", {})
+
+    def vyhladaj_podle_identifikatora(self, identifikator: str):
         return self.nacitaj(identifikator)
-
-    def vyhladaj_vsetky(self) -> list[ZaznamPamate]:
-        return self.vyhladaj("", limit=10**9).zaznamy
