@@ -11,6 +11,7 @@ Tento modul poskytuje AdaptívnyPlanovač, ktorý:
 
 from __future__ import annotations
 
+import threading
 from collections import deque
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
@@ -64,9 +65,11 @@ class AdaptívnyPlanovač:
         self.udalosti = udalosti or SberacUdalosti()
         self.metakognicia: Optional[MetakognitivnaVrstva] = None
         self._história_plánov: deque = deque(maxlen=self.konfiguracia.kapacita_plánov)
+        self._lock = threading.RLock()
 
     def nastav_metakogniciu(self, metakognicia: MetakognitivnaVrstva) -> None:
-        self.metakognicia = metakognicia
+        with self._lock:
+            self.metakognicia = metakognicia
 
     def generuj_alternatívne_plány(
         self, ciel: str, kontext: dict[str, Any],
@@ -118,7 +121,9 @@ class AdaptívnyPlanovač:
         plány = plány[: self.konfiguracia.kapacita_plánov]
 
         # 6. uloženie do histórie
-        self._história_plánov.extend(plány)
+        with self._lock:
+            self._história_plánov.extend(plány)
+            historia = list(self._história_plánov)
 
         return plány
 
@@ -193,17 +198,17 @@ class AdaptívnyPlanovač:
         neúspešné = len(výsledky) - uspesné
 
         # Ak bolo veľa chýb, hľadáme alternatívny plán z histórie
-        if neúspešné > len(výsledky) * 0.5 and self._história_plánov:
-            # Vrátime najlepšiu alternatívu z histórie
-            if self._história_plánov:
-                best = self._história_plánov[0]
-                return AlternativnyPlan(
-                    plan=best.plan,
-                    skore=best.skore,
-                    dôvodová_istota=best.dôvodová_istota,
-                    relevantnosť=best.relevantnosť,
-                    poznámka="Přizpůsobený podľa výsledkov predchádzajúcich spustení",
-                )
+        with self._lock:
+            historia = list(self._história_plánov)
+        if neúspešné > len(výsledky) * 0.5 and historia:
+            best = historia[0]
+            return AlternativnyPlan(
+                plan=best.plan,
+                skore=best.skore,
+                dôvodová_istota=best.dôvodová_istota,
+                relevantnosť=best.relevantnosť,
+                poznámka="Přizpůsobený podľa výsledkov predchádzajúcich spustení",
+            )
 
         # Ak bolo úspešné, aktualizujeme skóre plánu
         return self._aktualizuj_skore(plan, uspesné / max(1, len(výsledky)))

@@ -1,6 +1,7 @@
 """Správa životného cyklu systému."""
 from __future__ import annotations
 
+import threading
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -19,27 +20,41 @@ class SpravcaZivotnehoCyklu:
     def __init__(self, udalosti: SberacUdalosti | None = None) -> None:
         self.udalosti = udalosti or SberacUdalosti()
         self._komponenty: dict[str, StavKomponentu] = {}
+        self._lock = threading.RLock()
 
     def registruj(self, nazov: str) -> StavKomponentu:
-        komp = StavKomponentu(nazov=nazov, stav="pripraveny")
-        self._komponenty[nazov] = komp
+        with self._lock:
+            komp = StavKomponentu(nazov=nazov, stav="pripraveny")
+            self._komponenty[nazov] = komp
         self.udalosti.zapis("zivotny_cyklus.registracia", "spravca_zivotneho_cyklu", komponent=nazov)
         return komp
 
+    def aktualizuj(self, nazov: str, stav: str, detail: str = "") -> StavKomponentu:
+        with self._lock:
+            if nazov not in self._komponenty:
+                komp = StavKomponentu(nazov=nazov, stav="pripraveny")
+                self._komponenty[nazov] = komp
+            komp = self._komponenty[nazov]
+            komp.stav = stav
+            komp.detail = detail[:500]
+            snapshot = StavKomponentu(nazov=komp.nazov, stav=komp.stav, detail=komp.detail)
+        self.udalosti.zapis("zivotny_cyklus.stav", "spravca_zivotneho_cyklu", komponent=nazov, stav=snapshot.stav, detail=snapshot.detail)
+        return snapshot
+
     def oznac_chybu(self, nazov: str, detail: str = "") -> None:
-        if nazov in self._komponenty:
-            self._komponenty[nazov].stav = "chyba"
-            self._komponenty[nazov].detail = detail
-        self.udalosti.zapis("zivotny_cyklus.chyba", "spravca_zivotneho_cyklu", komponent=nazov, detail=detail)
+        self.aktualizuj(nazov, "chyba", detail)
 
     def ukonci(self) -> None:
-        for k in self._komponenty.values():
-            k.stav = "ukonceny"
+        with self._lock:
+            for k in self._komponenty.values():
+                k.stav = "ukonceny"
         self.udalosti.zapis("zivotny_cyklus.ukoncenie", "spravca_zivotneho_cyklu")
 
     @property
     def komponenty(self) -> dict[str, StavKomponentu]:
-        return dict(self._komponenty)
+        with self._lock:
+            return {n: StavKomponentu(k.nazov, k.stav, k.detail) for n, k in self._komponenty.items()}
 
     def zdravotny_stav(self) -> dict[str, Any]:
-        return {n: {"stav": k.stav, "detail": k.detail} for n, k in self._komponenty.items()}
+        with self._lock:
+            return {n: {"stav": k.stav, "detail": k.detail} for n, k in self._komponenty.items()}

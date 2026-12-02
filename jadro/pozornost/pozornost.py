@@ -10,6 +10,7 @@ Tento modul poskytuje MechanizmusPozornosti, ktorý:
 
 from __future__ import annotations
 
+import threading
 from collections import deque
 from dataclasses import dataclass, field
 from typing import Iterable, Optional
@@ -26,7 +27,7 @@ class PolozkaPozornosti:
     zdroj: str = "neznamy"
     neistota: float = 0.0
 
-    def __post_validate__(self) -> None:
+    def __post_init__(self) -> None:
         if not 0.0 <= self.priorita <= 1.0:
             raise ValueError("priorita musi byt v intervale 0..1")
         if not 0.0 <= self.neistota <= 1.0:
@@ -90,6 +91,7 @@ class MechanizmusPozornosti:
         self.globalny_priestor = None
         self._historia_vyborov: deque = deque(maxlen=self.konfiguracia.uchovaj_historiu)
         self._priorita_pozorovania: dict = {}
+        self._lock = threading.RLock()
 
     def nastav_ciel(self, cil: Optional[CielovaFunkcia]) -> None:
         self.cielova_funkcia = cil
@@ -102,51 +104,43 @@ class MechanizmusPozornosti:
         self.globalny_priestor = GlobalnyPriestor() if priestor is None else priestor
 
     def vyber(self, polozky: Iterable, cil: Optional[CielovaFunkcia] = None) -> VysledokPozornosti:
-        cil = cil or self.cielova_funkcia
-        polozky_zoznam = list(polozky)
+        with self._lock:
+            cil = cil or self.cielova_funkcia
+            polozky_zoznam = list(polozky)
+            kapacita = self.kapacita
+            globalny_priestor = self.globalny_priestor
         if not polozky_zoznam:
-            return VysledokPozornosti(kapacita=self.kapacita, datum=novy_id('meta'))
+            return VysledokPozornosti(kapacita=kapacita, datum=novy_id('meta'))
 
-        # Výpočet skóre pre každú položku
         hodnotenia: list = []
         for polozka in polozky_zoznam:
             skore = self._vypocitej_skor_pre(polozka, cil)
             hodnotenia.append((skore, polozka))
-
-        # Zoradenie podľa skóre (snaha -> najvyššie)
         hodnotenia.sort(key=lambda x: (-x[0], x[1].identifikator))
-
-        # Rozdelenie podľa kapacity
-        vybrane = hodnotenia[:self.kapacita]
-        odlozene = hodnotenia[self.kapacita:]
-
-        # Agregované metriky
+        vybrane = hodnotenia[:kapacita]
+        odlozene = hodnotenia[kapacita:]
         skore_sucet = sum(s for s, _ in vybrane)
         dôvodové_meranie = self._vypočitaj_dôvodové_merby(vybrane, cil)
         hierarchia_cieľov = self._vypočitaj_hierarchiu_cieľov(vybrane, cil)
-
         výsledek = VysledokPozornosti(
             vybrane=tuple(p for _, p in vybrane),
             odlozene=tuple(p for _, p in odlozene),
-            kapacita=self.kapacita,
+            kapacita=kapacita,
             skore_sucet=skore_sucet,
             dôvodové_meranie=dôvodové_meranie,
             hierarchia_cieľov=hierarchia_cieľov,
             datum=novy_id('meta'),
         )
-
-        self._historia_vyborov.append(výsledek)
-        self._priorita_pozorovania = self._aktualizuj_priority(
-            self._priorita_pozorovania, vybrane, odlozene)
-
-        if self.globalny_priestor is not None:
-            self.globalny_priestor.zverejni(výsledek, korelacny_identifikator=novy_id('corr'))
-
+        with self._lock:
+            self._historia_vyborov.append(výsledek)
+            self._priorita_pozorovania = self._aktualizuj_priority(
+                self._priorita_pozorovania, vybrane, odlozene)
+        if globalny_priestor is not None:
+            globalny_priestor.zverejni(výsledek, korelacny_identifikator=novy_id('corr'))
         self.udalosti.zapis('pozornost.vyber', 'mechanizmus_pozornosti',
                             korelacny_identifikator=výsledek.datum,
                             vybraných=len(vybrane), odlozených=len(odlozene),
                             skore_sucet=skore_sucet)
-
         return výsledek
 
     def _vypocitej_skor_pre(self, polozka, cil) -> float:
@@ -229,7 +223,7 @@ class MechanizmusPozornosti:
         if cil is None:
             return hierárquia
         for i, (_, polozka) in enumerate(vybrane):
-            hierárquia[f'úroveň_{i+1}_{cil.funkcja}'] = _ / max(1, len(vybrane))
+            hierárquia[f'úroveň_{i+1}_{cil.funkcia}'] = _ / max(1, len(vybrane))
         return hierárquia
 
     # ---- pomocné API ----
@@ -246,4 +240,5 @@ class MechanizmusPozornosti:
                             lambda_neistota=hodnota)
 
     def historie(self) -> list:
-        return list(self._historia_vyborov)
+        with self._lock:
+            return list(self._historia_vyborov)

@@ -1,6 +1,7 @@
 """Executor akcií – vykonáva iba po bezpečnostnej kontrole."""
 from __future__ import annotations
 
+import threading
 import time
 from dataclasses import dataclass, field
 from enum import Enum
@@ -36,14 +37,19 @@ class Executor:
         self.udalosti = udalosti or SberacUdalosti()
         self._historia: list[VysledokAkcie] = []
         self._zrusene: set[str] = set()
+        self._lock = threading.RLock()
 
     def zrus(self, navrh_id: str) -> None:
-        self._zrusene.add(navrh_id)
+        with self._lock:
+            self._zrusene.add(navrh_id)
 
     def vykonaj(self, navrh: NavrhAkcie, schvalene: bool = False, handler: Callable[[NavrhAkcie], Any] | None = None, timeout_s: float | None = None) -> VysledokAkcie:
-        if navrh.identifikator in self._zrusene:
+        with self._lock:
+            zrusene = navrh.identifikator in self._zrusene
+        if zrusene:
             vys = VysledokAkcie(novy_id("exec"), navrh.identifikator, StavAkcie.ZRUSENA.value, "Akcia bola zrušená pred vykonaním.")
-            self._historia.append(vys)
+            with self._lock:
+                self._historia.append(vys)
             return vys
 
         kontrola = self.bezpecnost.skontroluj_akciu(navrh.typ_akcie, navrh.parametre, schvalene=schvalene)
@@ -51,7 +57,8 @@ class Executor:
             stav = StavAkcie.ZAMIETNUTA.value
             vys = VysledokAkcie(novy_id("exec"), navrh.identifikator, stav, kontrola.dovod, None, audit_id=kontrola.audit_id)
             self.udalosti.zapis("executor.zamietnute", "executor", navrh_id=navrh.identifikator, dovod=kontrola.dovod)
-            self._historia.append(vys)
+            with self._lock:
+                self._historia.append(vys)
             return vys
 
         # Bezpečné vykonanie: predvolene simulácia/dry-run
@@ -71,7 +78,8 @@ class Executor:
         except Exception as e:
             vys = VysledokAkcie(novy_id("exec"), navrh.identifikator, StavAkcie.CHYBA.value, f"Chyba vykonania: {e}", audit_id=kontrola.audit_id)
             self.udalosti.zapis("executor.chyba", "executor", navrh_id=navrh.identifikator, chyba=str(e))
-        self._historia.append(vys)
+        with self._lock:
+            self._historia.append(vys)
         return vys
 
     def _predvoleny_handler(self, navrh: NavrhAkcie) -> Any:
@@ -84,4 +92,5 @@ class Executor:
 
     @property
     def historia(self) -> list[VysledokAkcie]:
-        return list(self._historia)
+        with self._lock:
+            return list(self._historia)

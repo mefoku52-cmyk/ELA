@@ -15,9 +15,10 @@ Kľúčové charakteristiky:
 
 from __future__ import annotations
 
+import threading
 from collections import deque
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Set
+from typing import Any, Dict, List, Optional, Set
 
 from jadro.metakognicia.vrstva import MetakognitivnaVrstva, HodnotenieKvality
 
@@ -84,10 +85,12 @@ class JazykovaInteligencia:
         self.gramatika = GramatikaSlovensky()
         self._história_operácií: deque = deque(maxlen=50)
         self._aktívny_kontext: dict = {}
+        self._lock = threading.RLock()
 
     def nastav_kontext(self, kontext: dict[str, Any]) -> None:
         "Nastavenie aktuálneho kontextu pre generovanie."
-        self._aktívny_kontext = kontext or {}
+        with self._lock:
+            self._aktívny_kontext = dict(kontext or {})
 
     def spracuj_vetu(self, veta: str) -> VysledokJazika:
         "Spracováva vetu a vráti výsledok s chybami a istotou."
@@ -121,11 +124,12 @@ class JazykovaInteligencia:
 
         # Ak je istota vysoká, pridáme vetu do histórie
         if celková_istota > 0.5:
-            self._história_operácií.append({
-                "typ": "spracovanie",
-                "istota": celková_istota,
-                "vetia": veta,
-            })
+            with self._lock:
+                self._história_operácií.append({
+                    "typ": "spracovanie",
+                    "istota": celková_istota,
+                    "vetia": veta,
+                })
 
         return VysledokJazika(
             vetia=vetia,
@@ -172,9 +176,10 @@ class JazykovaInteligencia:
 
     def get_štatistiky(self) -> dict[str, Any]:
         "Vrátenie štatistík o jazyčej inteligencii."
-        return {
-            "celkový_počet_slov": len(self.slovný_zásob.slová),
-            "pozitívne_slová": len(self.slovný_zásob.pozitívne),
-            "negatívne_slová": len(self.slovný_zásob.negatívne),
-            "história_operácií": len(self._história_operácií),
-        }
+        with self._lock:
+            return {
+                "celkový_počet_slov": len(self.slovný_zásob.slová),
+                "pozitívne_slová": len(self.slovný_zásob.pozitívne),
+                "negatívne_slová": len(self.slovný_zásob.negatívne),
+                "história_operácií": len(self._história_operácií),
+            }

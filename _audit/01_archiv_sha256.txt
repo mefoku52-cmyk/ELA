@@ -1,0 +1,2 @@
+7bc4281a17dc39e0ac49fac0ba64055d844395c96ce4ae2c9b9439fe1dd8ba3d  /data/data/com.termux/files/home/ELA-AV0.1_pred_finalom_20261130_020830.tar.gz
+ARCH=/data/data/com.termux/files/home/ELA-AV0.1_pred_finalom_20261130_020830.tar.gz

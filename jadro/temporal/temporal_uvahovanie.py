@@ -25,6 +25,7 @@ Triedy:
 
 from __future__ import annotations
 
+import threading
 from collections import deque
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
@@ -118,6 +119,7 @@ class TemporalnyReasoning:
         self.jazyková_inteligencia = jazyková_inteligencia
         self.temporalny_model = TemporalnyModel()
         self._história_operácií: deque = deque(maxlen=50)
+        self._lock = threading.RLock()
 
     def zaznam_udalosti(
         self,
@@ -141,19 +143,21 @@ class TemporalnyReasoning:
             trvanie=trvanie,
         )
 
-        self.temporalny_model.udalosti[identifikátor] = vlak
-        self._história_operácií.append({
-            "typ": "zaznam_udalosti",
-            "identifikátor": identifikátor,
-            "čas": vlak.čas_známka,
-            "istota": istota,
-        })
+        with self._lock:
+            self.temporalny_model.udalosti[identifikátor] = vlak
+            self._história_operácií.append({
+                "typ": "zaznam_udalosti",
+                "identifikátor": identifikátor,
+                "čas": vlak.čas_známka,
+                "istota": istota,
+            })
 
         return vlak
 
     def get_udalosť(self, identifikátor: str) -> Optional[TemporalnyVlak]:
         "Získanie udalosti podľa identifikátora."
-        return self.temporalny_model.udalosti.get(identifikátor)
+        with self._lock:
+            return self.temporalny_model.udalosti.get(identifikátor)
 
     def vypočítaj_poradie(self, identifikátory: List[str]) -> Optional[List[str]]:
         "Vypočíta poradie udalostí podľa ich časových značiek."
@@ -198,12 +202,26 @@ class TemporalnyReasoning:
         if self.kauzálny_modul is None:
             return None
 
-        # Hľadanie kauzálnych vzťahov
-        for spojenie in self.kauzálny_modul.kauzálny_model.hrany.values():
-            if spojenie.cieľ.identifikator:
-                return spojenie.popis
+        efekt = (identifikátor_efektu or "").strip()
+        if not efekt:
+            return None
 
-        return None
+        najlepsie: Optional[str] = None
+        najvacsia_sila = -1.0
+        for spojenie in self.kauzálny_modul.kauzálny_model.hrany.values():
+            if spojenie.cieľ.identifikator == efekt or (
+                spojenie.cieľ.popis and spojenie.cieľ.popis == efekt
+            ):
+                sila = float(spojenie.sila)
+                if sila > najvacsia_sila:
+                    najvacsia_sila = sila
+                    najlepsie = (
+                        spojenie.popis
+                        or spojenie.zdroj.popis
+                        or spojenie.zdroj.identifikator
+                    )
+
+        return najlepsie
 
     def predpovej_budúci_vývoj(self, identifikátor_zakladu: str, horison: int = 1) -> Optional[TemporalnyVýsledok]:
         "Predikuje možný budúci vývoj na základe kauzálnych vzťahov a minulých udalostí."
@@ -306,4 +324,5 @@ class TemporalnyReasoning:
 
     def get_história_operácií(self) -> list[Dict[str, Any]]:
         "Vrátenie histórie operácií."
-        return list(self._história_operácií)
+        with self._lock:
+            return list(self._história_operácií)

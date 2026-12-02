@@ -1,104 +1,98 @@
 {
-  "schema": "ela.zaverecny.audit.v1",
-  "created_at_utc": "2026-10-23T22:47:29.152840+00:00",
-  "project": "ELA-AV0.1",
-  "overall": "PASS_WITH_GAPS",
-  "summary": {
-    "checks_total": 14,
-    "checks_passed": 14,
-    "checks_failed": 0,
-    "phase_18_100_not_verified": 82,
-    "plan_ready_modules": [
-      "plan_model",
-      "action_policy",
-      "dependency_graph",
-      "unit_tests",
-      "integrity_orchestrator",
-      "manifest_engine"
-    ],
-    "plan_not_ready_modules": []
+  "typ": "zaverecny_audit",
+  "datum_utc": "2026-11-29",
+  "vetva": "fix/ela-core-integrity",
+  "zaklad": "nezavisly audit + opravy 4 povodnych nalezov + 2 posledne body (N1 navrhni_zlepsenie kontrakt, N2 report parser exit_code=0 bez poctov/collected); main nebol meneny",
+  "metoda": [
+    "staticka kontrola implementacie a regresnych testov",
+    "kontrola produkcnych konzumentov dotknutych pamäťových API",
+    "realne spustenie pytest -rA -q a generovanie reportu"
+  ],
+  "realne_testy": {
+    "prikaz": "python -m pytest --color=no -rA -q",
+    "navratovy_kod": 0,
+    "collect_only": "263 tests collected",
+    "vysledok": {
+      "passed": 263,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "xfailed": 0,
+      "xpassed": 0
+    },
+    "poznamka_prostredie": "V Termux prostredi pytest nevypisal agregovany zaverecny summary riadok typu 'N passed in ...'; jednoznacnost overena cez -rA PASSED riadky, short test summary info, absenciu FAILED/ERROR/SKIPPED a exit code 0.",
+    "zdroje": [
+      "reporty/_pytest_ra.txt",
+      "reporty/vysledky_testov.txt",
+      "reporty/vysledky_testov.json"
+    ]
   },
-  "checks": [
+  "opravene_nalezy": [
     {
-      "id": "report_manifest",
-      "status": "PASS",
-      "detail": "Načítaný platný JSON objekt: dokumentacia/manifest_stav.json"
+      "id": "P1-model-seba-konzistencia",
+      "stav": "opravené",
+      "detail": "Model seba zaznamenava spracovanie_pozadavky podla finalneho uspesna poziadavky po bezpecnostnom zamietnuti/zlyhani vykonania.",
+      "subory": ["behove_prostredie/orchestrator.py"],
+      "testy": ["testy/integracne/test_regresie_opravy.py::test_vykonanie_neuspesne_nie_je_uspech"]
     },
     {
-      "id": "report_evidence",
-      "status": "PASS",
-      "detail": "Načítaný platný JSON objekt: dokumentacia/overenie_modulov.json"
+      "id": "P1-pravdivost-test-reportov",
+      "stav": "opravené",
+      "detail": "Report parser berie exit kod ako autoritativny; neodvodzuje uspesne pocty pri neuspeshom/nekompletnom vystupe; exit_code=0 bez poctov a bez collected je nekompletny; fallback odvodenie iba pri exit_code==0 s collected a bez poctov. Report obsahuje Odvodene/Nekompletne.",
+      "subory": ["nastroje/generovanie_reportov/vygeneruj_report_testov.py"],
+      "testy": [
+        "testy/jednotkove/test_vygeneruj_report_testov.py::test_parsuj_suhrn_normalny",
+        "testy/jednotkove/test_vygeneruj_report_testov.py::test_parsuj_suhrn_exit_kod_zlyhania_autoritativny",
+        "testy/jednotkove/test_vygeneruj_report_testov.py::test_parsuj_suhrn_fallback_len_pri_exit_0",
+        "testy/jednotkove/test_vygeneruj_report_testov.py::test_parsuj_suhrn_neodvodzuje_pri_neuspechu",
+        "testy/jednotkove/test_vygeneruj_report_testov.py::test_parsuj_suhrn_exit_0_bez_poctov_a_collected_je_nekompletny"
+      ]
     },
     {
-      "id": "report_plan",
-      "status": "PASS",
-      "detail": "Načítaný platný JSON objekt: dokumentacia/plan_uloh.json"
+      "id": "P2-presignalizovany-stop-autonomny-beh",
+      "stav": "opravené",
+      "detail": "AutonomnyBeh defaultne nemaze prednastaveny stop_event; reset_stop_event=False je volitelny a spatne kompatibilny.",
+      "subory": ["behove_prostredie/autonomny_beh.py"],
+      "testy": [
+        "testy/integracne/test_regresie_opravy.py::test_autonomny_beh_presignalizovany_stop",
+        "testy/integracne/test_autonomny_beh.py::test_autonomny_beh_stop_event"
+      ]
     },
     {
-      "id": "report_cycle",
-      "status": "PASS",
-      "detail": "Načítaný platný JSON objekt: dokumentacia/rozhodovaci_cyklus.json"
+      "id": "P2-spatna-vazba-pri-vypnutej-dlhodobej-pamati",
+      "stav": "opravené",
+      "detail": "Spatna vazba pri vypnutej dlhodobej pamati nehlasi uspesnu perzistenciu; vracia uspesne=False, zamietnute=True, perzistovane=False.",
+      "subory": ["pamat/sprava/spravca.py", "ucenie/sprava_poznatkov/spravca.py", "pamat/epizodicka/pamat.py", "pamat/semanticka/pamat.py", "pamat/proceduralna/pamat.py"],
+      "testy": [
+        "testy/integracne/test_regresie_opravy.py::test_spatna_vazba_pri_vypnutej_dlhodobej_pamati_je_pravdiva",
+        "testy/integracne/test_regresie_opravy.py::test_dlhodoba_pamat_vypnuta_nespusti_spracovanie"
+      ]
     },
     {
-      "id": "report_gate",
-      "status": "PASS",
-      "detail": "Načítaný platný JSON objekt: dokumentacia/brana_integrity.json"
+      "id": "N1-navrhni-zlepsenie-kontrakt",
+      "stav": "opravené",
+      "detail": "NavrhZlepsenia rozlisuje procesny navrh a navrh perzistovany v dlhodobej pamati (perzistovane, ulozny_rezim, poznatok_id, metadata). Pri vypnutej dlhodobej pamati sa navrh vytvori ako procesny, nehlasi perzistenciu a nic sa nezapise do dlhodobej pamate.",
+      "subory": ["ucenie/sprava_poznatkov/spravca.py"],
+      "testy": [
+        "testy/integracne/test_regresie_opravy.py::test_navrh_zlepsenia_pri_vypnutej_dlhodobej_pamati_je_procesny",
+        "testy/integracne/test_adaptery_a_observability.py::TestObservabilityAUcenie::test_ucenie_uklada_poznatky"
+      ]
     },
     {
-      "id": "report_phases",
-      "status": "PASS",
-      "detail": "Načítaný platný JSON objekt: dokumentacia/evidencia_etap_18_100.json"
-    },
-    {
-      "id": "config_parse",
-      "status": "PASS",
-      "detail": "TOML sa načítal"
-    },
-    {
-      "id": "security_defaults",
-      "status": "PASS",
-      "detail": "{'externe_modely': False, 'hardverove_akcie': False, 'vyzadovat_schvalenie_akcie': True}"
-    },
-    {
-      "id": "integration_gate",
-      "status": "PASS",
-      "detail": "{'status': 'PASS', 'summary': {'checks_total': 10, 'checks_passed': 10, 'checks_failed': 0, 'ready_modules': 6, 'not_ready_modules': []}, 'input_errors': []}"
-    },
-    {
-      "id": "plan_consistency",
-      "status": "PASS",
-      "detail": "{'mode': 'PLAN_ONLY', 'modules': 6, 'summary': {'total': 6, 'plan_eligible': 6, 'blocked': 0}}"
-    },
-    {
-      "id": "decision_cycle",
-      "status": "PASS",
-      "detail": "{'status': 'PASS', 'mode': 'READ_ONLY', 'explicit_execution_checks': [], 'action_execution_fields': {'mode': 'READ_ONLY'}}"
-    },
-    {
-      "id": "phase_evidence_consistency",
-      "status": "PASS",
-      "detail": "{'overall': 'INCOMPLETE', 'summary': {'phases_total': 83, 'phase_range': '18-100', 'passed': 1, 'blocked': 0, 'not_verified': 82, 'artifacts_present': 6, 'artifacts_total': 6}, 'blockers': []}"
-    },
-    {
-      "id": "python_syntax",
-      "status": "PASS",
-      "detail": "{'files_checked': 18, 'syntax_errors': []}"
-    },
-    {
-      "id": "pytest_suite",
-      "status": "PASS",
-      "detail": "{'command': ['/data/data/com.termux/files/usr/bin/python', '-m', 'pytest', '-q'], 'return_code': 0, 'output_tail': '.............................                                            [100%]\\n29 passed in 0.23s\\n'}"
+      "id": "N2-report-parser-exit0-bez-poctov-collected",
+      "stav": "opravené",
+      "detail": "Doplneny regresny test pre exit_code=0 bez poctov a bez collected; parser oznaci vysledok ako nekompletny, nie uspesny.",
+      "subory": ["nastroje/generovanie_reportov/vygeneruj_report_testov.py", "testy/jednotkove/test_vygeneruj_report_testov.py"],
+      "testy": ["testy/jednotkove/test_vygeneruj_report_testov.py::test_parsuj_suhrn_exit_0_bez_poctov_a_collected_je_nekompletny"]
     }
   ],
-  "source_modules_modified": false,
-  "external_models_called": false,
-  "hardware_actions_executed": false,
-  "deployments_performed": false,
-  "data_deleted": false,
-  "limitations": [
-    "Audit potvrdzuje iba uvedené kontroly a dostupné dôkazy.",
-    "PASS_WITH_GAPS neznamená dokončenie všetkých plánovaných funkcií.",
-    "AST kontrola syntaxe nie je bezpečnostný audit ani dôkaz správnosti.",
-    "Úspešné testy nepotvrdzujú automaticky všetky produkčné scenáre."
+  "kompatibilita_api": {
+    "stav": "overené v ramci repozitara",
+    "detail": "NavrhZlepsenia dostal nove polia s defaultmi (perzistovane=False, ulozny_rezim='procesny', poznatok_id=None), existujuce volania ostavaju kompatibilne. Pamatove API vracaju ZaznamPamate|None; produkcni konzumenti v repozitari su kompatibilni (orchestrator vola ulozenie len pri zapnutej pamati, spravca poznatkov osetruje None, wrappery vracaju hodnotu). Externy kod mimo repozitara, ktory bez kontroly ocakava ZaznamPamate, musi osetrit None."
+  },
+  "zostavajuce_rizika": [
+    "Pytest -q v tomto prostredi nevypisal agregovany summary riadok; report generator preto pri exit_code==0 pouzil odvodeny pocet z collected, co je explicitne oznacene.",
+    "Evaluacia.uspesnost (pomer krokov) je odlisny signal od finalneho uspesna poziadavky; model seba sleduje finalny vysledok poziadavky.",
+    "Autonomny beh je kontrolovatelny cyklus v kode, nie dokaz produkcnej autonomie."
   ]
 }

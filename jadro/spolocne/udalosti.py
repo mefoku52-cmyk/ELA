@@ -1,6 +1,7 @@
 """Jednotný systém udalostí."""
 from __future__ import annotations
 
+import threading
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
@@ -22,9 +23,11 @@ class SberacUdalosti:
         self._udalosti: list[SystemovaUdalost] = []
         self._odberatelia: list[Callable[[SystemovaUdalost], None]] = []
         self._chyby_odberatelov: list[str] = []
+        self._lock = threading.RLock()
 
     def odoberaj(self, callback: Callable[[SystemovaUdalost], None]) -> None:
-        self._odberatelia.append(callback)
+        with self._lock:
+            self._odberatelia.append(callback)
 
     def zapis(self, typ: str, zdroj: str, korelacny_identifikator: str | None = None, **detail: Any) -> SystemovaUdalost:
         udalost = SystemovaUdalost(
@@ -34,22 +37,27 @@ class SberacUdalosti:
             korelacny_identifikator=korelacny_identifikator,
             detail=dict(detail),
         )
-        self._udalosti.append(udalost)
-        for cb in list(self._odberatelia):
+        with self._lock:
+            self._udalosti.append(udalost)
+            odberatelia = list(self._odberatelia)
+        for cb in odberatelia:
             try:
                 cb(udalost)
             except Exception as exc:
-                # Chyba odberatela sa eviduje; zapis udalosti pokracuje.
-                self._chyby_odberatelov.append(f"{type(exc).__name__}: {exc}")
+                with self._lock:
+                    self._chyby_odberatelov.append(f"{type(exc).__name__}: {exc}")
         return udalost
 
     @property
     def udalosti(self) -> list[SystemovaUdalost]:
-        return list(self._udalosti)
+        with self._lock:
+            return list(self._udalosti)
 
     @property
     def chyby_odberatelov(self) -> list[str]:
-        return list(self._chyby_odberatelov)
+        with self._lock:
+            return list(self._chyby_odberatelov)
 
     def vymaz(self) -> None:
-        self._udalosti.clear()
+        with self._lock:
+            self._udalosti.clear()

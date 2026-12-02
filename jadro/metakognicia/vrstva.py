@@ -1,6 +1,7 @@
 """Metakognitívna vrstva."""
 from __future__ import annotations
 
+import threading
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -25,6 +26,7 @@ class MetakognitivnaVrstva:
     def __init__(self, udalosti: SberacUdalosti | None = None) -> None:
         self.udalosti = udalosti or SberacUdalosti()
         self._historia: list[dict[str, Any]] = []
+        self._lock = threading.RLock()
 
     def vyhodnot(self, vysledok_kognicie: Any, kontext: dict[str, Any] | None = None) -> HodnotenieKvality:
         kontext = dict(kontext or {})
@@ -86,7 +88,8 @@ class MetakognitivnaVrstva:
             "kontext_keys": list(kontext.keys()),
             "pocet_skusenosti": len(skusenosti),
         }
-        self._historia.append(zaznam)
+        with self._lock:
+            self._historia.append(zaznam)
         self.udalosti.zapis(
             "metakognicia.hodnotenie",
             "metakognitivna_vrstva",
@@ -97,9 +100,11 @@ class MetakognitivnaVrstva:
         return hodnotenie
 
     def zaznamenaj_vysledok(self, uspesne: bool, detail: dict[str, Any] | None = None) -> None:
-        self._historia.append({"typ": "vysledok", "uspesne": uspesne, "detail": detail or {}, "cas": teraz_iso()})
+        with self._lock:
+            self._historia.append({"typ": "vysledok", "uspesne": uspesne, "detail": detail or {}, "cas": teraz_iso()})
         self.udalosti.zapis("metakognicia.vysledok", "metakognitivna_vrstva", uspesne=uspesne)
 
     @property
     def historia(self) -> list[dict[str, Any]]:
-        return list(self._historia)
+        with self._lock:
+            return list(self._historia)

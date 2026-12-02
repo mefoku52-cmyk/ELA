@@ -1,6 +1,7 @@
 """Globálny priestor: zdieľaná oblasť pre obsah, ktorý uspel v súťaži o pozornosť."""
 from __future__ import annotations
 
+import threading
 from typing import Callable
 
 from jadro.pozornost.pozornost import PolozkaPozornosti, VysledokPozornosti
@@ -18,37 +19,45 @@ class GlobalnyPriestor:
         self._obsah: list[PolozkaPozornosti] = []
         self._odberatelia: list[Odberatel] = []
         self._chyby: list[str] = []
+        self._lock = threading.RLock()
 
     def odoberaj(self, callback: Odberatel) -> None:
-        self._odberatelia.append(callback)
+        with self._lock:
+            self._odberatelia.append(callback)
 
     def zverejni(self, vysledok: VysledokPozornosti, korelacny_identifikator: str | None = None) -> int:
-        self._obsah.extend(vysledok.vybrane)
-        if len(self._obsah) > self.kapacita:
-            self._obsah = self._obsah[-self.kapacita:]
-        for cb in list(self._odberatelia):
+        with self._lock:
+            self._obsah.extend(vysledok.vybrane)
+            if len(self._obsah) > self.kapacita:
+                self._obsah = self._obsah[-self.kapacita:]
+            odberatelia = list(self._odberatelia)
+            vybrane = tuple(vysledok.vybrane)
+        for cb in odberatelia:
             try:
-                cb(vysledok.vybrane)
+                cb(vybrane)
             except Exception as exc:
-                # Chyba odberateľa sa eviduje, nestráca sa ticho.
-                self._chyby.append(f"{type(exc).__name__}: {exc}")
+                with self._lock:
+                    self._chyby.append(f"{type(exc).__name__}: {exc}")
                 self.udalosti.zapis(
                     "globalny_priestor.chyba_odberatela", "globalny_priestor",
                     korelacny_identifikator, chyba=str(exc),
                 )
         self.udalosti.zapis(
             "globalny_priestor.zverejnenie", "globalny_priestor",
-            korelacny_identifikator, pocet=len(vysledok.vybrane),
+            korelacny_identifikator, pocet=len(vybrane),
         )
-        return len(vysledok.vybrane)
+        return len(vybrane)
 
     @property
     def obsah(self) -> list[PolozkaPozornosti]:
-        return list(self._obsah)
+        with self._lock:
+            return list(self._obsah)
 
     @property
     def chyby_odberatelov(self) -> list[str]:
-        return list(self._chyby)
+        with self._lock:
+            return list(self._chyby)
 
     def vymaz(self) -> None:
-        self._obsah.clear()
+        with self._lock:
+            self._obsah.clear()

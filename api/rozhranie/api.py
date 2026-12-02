@@ -1,6 +1,7 @@
 """API rozhranie s autorizáciou a validáciou."""
 from __future__ import annotations
 
+import threading
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
@@ -27,6 +28,7 @@ class APIRozhranie:
         self.autorizacia = autorizacia or Autorizacia()
         self._pocitadlo: dict[str, int] = {}
         self.limit_na_relaciu = 100
+        self._lock = threading.RLock()
 
     def poziadavka(self, obsah: str, identifikator_relacie: str = "lokalna", typ_vstupu: str = "text", token: str | None = None, metadata: dict[str, Any] | None = None, schvalene: bool = False) -> APIOdpoved:
         # Autentifikácia/autorizácia (lokálny režim: dôveryhodná relácia bez tokenu, ale s kontrolou)
@@ -36,8 +38,10 @@ class APIRozhranie:
 
         # Rate limit (jednoduchý)
         k = identifikator_relacie
-        self._pocitadlo[k] = self._pocitadlo.get(k, 0) + 1
-        if self._pocitadlo[k] > self.limit_na_relaciu:
+        with self._lock:
+            self._pocitadlo[k] = self._pocitadlo.get(k, 0) + 1
+            prekroceny = self._pocitadlo[k] > self.limit_na_relaciu
+        if prekroceny:
             return APIOdpoved(False, 429, "Prekročený limit požiadaviek pre reláciu.")
 
         # Validácia

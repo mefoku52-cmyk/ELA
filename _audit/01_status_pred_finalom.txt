@@ -1,0 +1,7 @@
+ M behove_prostredie/autonomny_beh.py
+ M behove_prostredie/orchestrator.py
+ M testy/integracne/test_autonomny_beh.py
+ M ucenie/sprava_poznatkov/spravca.py
+?? _audit/01_status_pred_finalom.txt
+?? _audit/12_priebeh_opencode.txt
+?? _audit/PROMPT_OPENCODE_FINAL.md

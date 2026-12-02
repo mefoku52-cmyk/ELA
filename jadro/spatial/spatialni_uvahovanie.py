@@ -31,9 +31,10 @@ Triedy:
 
 from __future__ import annotations
 
+import math
+import threading
 from collections import deque
 from dataclasses import dataclass, field
-import math
 from typing import Any, Dict, List, Optional, Tuple, Union
 
 from jadro.kauzalne.kauzalne import KauzálnyModul
@@ -125,7 +126,7 @@ class SpatialnyUvahovanie:
     def __init__(
         self,
         kauzálny_modul: Optional[KauzálnyModul] = None,
-        mentálna_simulácia: Optional[MentalnaSimulácia] = None,
+        mentálna_simulácia: Optional[Any] = None,
         episodická_pamäť: Optional[Any] = None,
         pozornost: Optional[Any] = None,
         adaptívny_planovač: Optional[AdaptívnyPlanovač] = None,
@@ -146,6 +147,7 @@ class SpatialnyUvahovanie:
         # Konečný auditný register: predikcie sa nemenia na "pravdu" bez merania.
         self._história_predikcií: list[dict[str, Any]] = []
         self._poradie_predikcie = 0
+        self._lock = threading.RLock()
 
     def pridej_objekt(
         self,
@@ -172,14 +174,14 @@ class SpatialnyUvahovanie:
             pevnosť=pevnosť,
         )
 
-        self.priestorový_model.objekty[identifikátor] = objekt
-        self._zaznamenaj_pohybovu_vzorku(identifikátor, objekt.pozícia, čas)
-        self._história_operácií.append({
-            "typ": "pridaj_objekt",
-            "identifikátor": identifikátor,
-            "popis": popis,
-        })
-
+        with self._lock:
+            self.priestorový_model.objekty[identifikátor] = objekt
+            self._zaznamenaj_pohybovu_vzorku(identifikátor, objekt.pozícia, čas)
+            self._história_operácií.append({
+                "typ": "pridaj_objekt",
+                "identifikátor": identifikátor,
+                "popis": popis,
+            })
         return objekt
 
     def _zaznamenaj_pohybovu_vzorku(
@@ -213,49 +215,46 @@ class SpatialnyUvahovanie:
     ) -> Optional[PriestorovyObjekt]:
         "Aktualizácia pozície objektu a výpočet vzťahov."
 
-        objekt = self.priestorový_model.objekty.get(identifikátor)
-        if objekt is None:
-            return None
-
-        stará_pozícia = objekt.pozícia
-        if len(nová_pozícia) != 3:
-            return None
-        try:
-            nová_pozícia = tuple(float(v) for v in nová_pozícia)
-        except (TypeError, ValueError):
-            return None
-        if not all(math.isfinite(v) for v in nová_pozícia):
-            return None
-        objekt.pozícia = nová_pozícia
-        vzorka_prijata = self._zaznamenaj_pohybovu_vzorku(identifikátor, nová_pozícia, čas)
-        if vzorka_prijata and čas is not None:
-            self._vyhodnot_predikcie_pre_pozorovanie(
-                identifikátor, nová_pozícia, float(čas)
-            )
-
-        # Výpočet vzťahov s ostatnými objekmi
-        for iný_id, iný_objekt in self.priestorový_model.objekty.items():
+        with self._lock:
+            objekt = self.priestorový_model.objekty.get(identifikátor)
+            if objekt is None:
+                return None
+            stará_pozícia = objekt.pozícia
+            if len(nová_pozícia) != 3:
+                return None
+            try:
+                nová_pozícia = tuple(float(v) for v in nová_pozícia)
+            except (TypeError, ValueError):
+                return None
+            if not all(math.isfinite(v) for v in nová_pozícia):
+                return None
+            objekt.pozícia = nová_pozícia
+            vzorka_prijata = self._zaznamenaj_pohybovu_vzorku(identifikátor, nová_pozícia, čas)
+            if vzorka_prijata and čas is not None:
+                self._vyhodnot_predikcie_pre_pozorovanie(identifikátor, nová_pozícia, float(čas))
+            ine_objekty = list(self.priestorový_model.objekty.items())
+            existujuce_zdroje = {v.zdroj_identifikátor for v in self.priestorový_model.vzťahy.values()}
+        for iný_id, iný_objekt in ine_objekty:
             if iný_id == identifikátor:
                 continue
             vzdialenosť = self._vypočítaj_vzdialenosť(stará_pozícia, nová_pozícia)
-            # Uložíme vzťah s prvým iným objektom pre jednoduchosť
-            if iný_id not in [v.zdroj_identifikátor for v in self.priestorový_model.vzťahy.values()]:
+            if iný_id not in existujuce_zdroje:
                 self.nastav_vzťah(
                     zdroj_identifikátor=identifikátor,
                     cieľ_identifikátor=iný_id,
                     typ_vzťahu="vzdialenosť",
                     vzdialenosť=vzdialenosť,
                 )
-
-        self._história_operácií.append({
-            "typ": "aktualizuj_pozíciu",
-            "identifikátor": identifikátor,
-            "stará_pozícia": stará_pozícia,
-            "nová_pozícia": nová_pozícia,
-            "čas": čas,
-            "časová_vzorka_prijatá": vzorka_prijata,
-        })
-
+        with self._lock:
+            self._história_operácií.append({
+                "typ": "aktualizuj_pozíciu",
+                "identifikátor": identifikátor,
+                "stará_pozícia": stará_pozícia,
+                "nová_pozícia": nová_pozícia,
+                "čas": čas,
+                "časová_vzorka_prijatá": vzorka_prijata,
+            })
+            objekt = self.priestorový_model.objekty.get(identifikátor)
         return objekt
 
     def _vypočítaj_vzdialenosť(
@@ -307,7 +306,8 @@ class SpatialnyUvahovanie:
 
     def get_história_predikcií(self) -> list[Dict[str, Any]]:
         """Vráti kópie posledných predikcií a ich stav overenia."""
-        return [dict(p) for p in self._história_predikcií]
+        with self._lock:
+            return [dict(p) for p in self._história_predikcií]
 
     def nastav_vzťah(
         self,
