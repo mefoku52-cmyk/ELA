@@ -492,9 +492,20 @@ class SystemELA:
             # fraction of upstream cognitive steps that completed.
             if not vykonana:
                 evaluacia.uspesnost = False
+                evaluacia.metriky["uspesnost_spracovania"] = False
                 evaluacia.poznamky.append("Vykonanie nebolo úspešné; výsledok sa nepovažuje za úspech.")
-            pridaj_krok("vyhodnotenie", evaluacia.uspesnost, {"pomer": evaluacia.metriky.get("pomer_uspechu"), "eval_id": evaluacia.identifikator}, komponent="ucenie")
-            self.metakognicia.zaznamenaj_vysledok(evaluacia.uspesnost, {"eval_id": evaluacia.identifikator})
+            pridaj_krok("vyhodnotenie", evaluacia.uspesnost, {
+                "pomer": evaluacia.metriky.get("pomer_uspechu"),
+                "uspesnost_spracovania": evaluacia.uspesnost,
+                "stav_ciela": evaluacia.stav_ciela,
+                "zdroj_overenia_ciela": evaluacia.zdroj_overenia_ciela,
+                "eval_id": evaluacia.identifikator,
+            }, komponent="ucenie")
+            self.metakognicia.zaznamenaj_vysledok(evaluacia.uspesnost, {
+                "eval_id": evaluacia.identifikator,
+                "uspesnost_spracovania": evaluacia.uspesnost,
+                "stav_ciela": evaluacia.stav_ciela,
+            })
 
             # 7. Uloženie do dlhodobej pamäte (skúsenosti + poznatok) s prepojením a pôvodom
             dlhodoba_stav = getattr(self.pamat, "dlhodoba_stav", "ok" if self.pamat_povolena else "vypnuta")
@@ -503,6 +514,8 @@ class SystemELA:
                     "poziadavka_id": poziadavka_id,
                     "relacia_id": identifikator_relacie,
                     "uspesnost": evaluacia.uspesnost,
+                    "uspesnost_spracovania": evaluacia.uspesnost,
+                    "stav_ciela": evaluacia.stav_ciela,
                     "stav_poznatku": "zaznamenane",
                     "pouzite_skusenosti": [s.get("id") for s in pouzite_skusenosti if s.get("id")],
                     "typ_vstupu": typ_vstupu,
@@ -513,12 +526,14 @@ class SystemELA:
                     "poziadavka_id": poziadavka_id,
                     "relacia_id": identifikator_relacie,
                     "zdroj_epizody_id": ep.identifikator if ep else None,
-                    "stav_poznatku": "hypoteza" if (meta.neistota > 0.5 or not evaluacia.uspesnost) else "potvrdene",
+                    "stav_poznatku": "hypoteza" if (meta.neistota > 0.5 or not evaluacia.uspesnost or evaluacia.stav_ciela == "neoverene") else "potvrdene",
+                    "stav_ciela": evaluacia.stav_ciela,
+                    "uspesnost_spracovania": evaluacia.uspesnost,
                     "historia_zmien": [{"cas": teraz_iso(), "typ": "vytvorenie", "dovod": "spracovanie_pozadavky", "eval_id": evaluacia.identifikator}],
                     "spatne_vazby": [],
                     "rozpory": list(meta.rozpory),
                 }
-                sem = self.pamat.uloz_dlhodobo(TypPamate.SEMANTICKA.value, f"Interpretácia: {prim[:200]}", sem_meta, "kognicia", 0.7 if evaluacia.uspesnost else 0.55, korelacny)
+                sem = self.pamat.uloz_dlhodobo(TypPamate.SEMANTICKA.value, f"Interpretácia: {prim[:200]}", sem_meta, "kognicia", 0.55 if evaluacia.stav_ciela == "neoverene" or not evaluacia.uspesnost else 0.7, korelacny)
                 ulozene_ok = bool(ep and sem)
                 if not ulozene_ok:
                     dlhodoba_stav = getattr(self.pamat, "dlhodoba_stav", "degradovana")
@@ -586,6 +601,9 @@ class SystemELA:
                     "korelacny_identifikator": korelacny,
                     "evaluacia": evaluacia.metriky,
                     "evaluacia_id": evaluacia.identifikator,
+                    "uspesnost_spracovania": evaluacia.uspesnost,
+                    "stav_ciela": evaluacia.stav_ciela,
+                    "zdroj_overenia_ciela": evaluacia.zdroj_overenia_ciela,
                     "metakognicia": {"istota": meta.istota, "neistota": meta.neistota, "rozpory": list(meta.rozpory), "potrebuje_vstup": meta.potrebuje_vstup},
                     "epizoda_id": ep.identifikator if ep else None,
                     "poznatok_id": sem.identifikator if sem else None,

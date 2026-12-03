@@ -38,6 +38,7 @@ def test_neoveritelne_citanie_sa_nepovazuje_za_uspech_ani_neuklada(vystup):
         assert eval_step.uspesny is False
         assert memory_step.vystup.get("ulozene") is False
         assert result.uspesna is False
+        assert result.metadata.get("stav_ciela") == "neoverene"
 
 
 def test_citanie_s_obsahom_a_zdrojom_sa_povazuje_za_vykonane():

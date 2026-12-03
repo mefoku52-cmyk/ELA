@@ -60,6 +60,10 @@ class TestUcenieZoSpatnejVazby(unittest.TestCase):
             r = s.spracuj_pozadavku("Fakt Bratislava je pri Dunaji", identifikator_relacie="rel")
             ciel_id = r.metadata.get("poznatok_id")
             self.assertIsNotNone(ciel_id)
+            self.assertEqual(r.metadata.get("stav_ciela"), "neoverene")
+            pred_vazbou = s.pamat.dlhodoba.nacitaj(ciel_id)
+            self.assertIsNotNone(pred_vazbou)
+            self.assertEqual(pred_vazbou.metadata.get("stav_poznatku"), "hypoteza")
 
             pos = s.pridaj_spatnu_vazbu("pozitivne", komentar="spravne", ciel_id=ciel_id, kontext="Bratislava Dunaj", dovod="overene")
             self.assertTrue(pos["ucenie"]["uspesne"])
