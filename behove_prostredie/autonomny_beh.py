@@ -244,8 +244,15 @@ class TrvalaFrontaUloh:
         with self._local, self._lock:
             data = self._nacitaj()
             z = ZaznamUlohy.z_obsahu(obsah, uloha_id=uloha_id, metadata=metadata)
-            existujuce = {u.get("uloha_id") for u in data["ulohy"] if isinstance(u, dict)}
-            if z.uloha_id in existujuce or z.uloha_id in set(data.get("dokoncene_ids") or []):
+            for raw in data["ulohy"]:
+                if isinstance(raw, dict) and raw.get("uloha_id") == z.uloha_id:
+                    return ZaznamUlohy(**{
+                        k: raw.get(k)
+                        for k in ZaznamUlohy.__dataclass_fields__.keys()
+                        if k in raw
+                    })
+            if z.uloha_id in set(data.get("dokoncene_ids") or []):
+                z.stav = "dokoncena"
                 return z
             data["ulohy"].append(asdict(z))
             self._uloz(data)
@@ -623,12 +630,26 @@ class AutonomnyBeh:
                     break
                 try:
                     ack_attempted = False
+                    request_metadata = {
+                        "uloha_id": uloha_id,
+                        "autonomny_beh_id": self.stav.beh_id,
+                        "idempotency_key": uloha_id,
+                    }
+                    if (
+                        fronta is not None
+                        and generator_vstupu is None
+                        and "zaznam" in locals()
+                        and zaznam is not None
+                        and zaznam.uloha_id == uloha_id
+                        and isinstance(zaznam.metadata, dict)
+                    ):
+                        request_metadata["autonomna_uloha_metadata"] = dict(zaznam.metadata)
                     vys = self.system.spracuj_pozadavku(
                         obsah,
                         identifikator_relacie=identifikator_relacie,
                         typ_vstupu="text",
                         schvalene=schvalene,
-                        metadata={"uloha_id": uloha_id, "autonomny_beh_id": self.stav.beh_id, "idempotency_key": uloha_id},
+                        metadata=request_metadata,
                     )
                     posledny = vys.ako_slovnik() if hasattr(vys, "ako_slovnik") else dict(vys)
                     with self._lock:

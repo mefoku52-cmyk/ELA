@@ -1,6 +1,8 @@
 """Hlavný riadiaci tok ELA-AV0.1 – spája všetky vrstvy."""
 from __future__ import annotations
 
+import hashlib
+import json
 import threading
 import time
 import traceback
@@ -45,6 +47,7 @@ class KontextBehu:
 class SystemELA:
     def __init__(self, koren: Path | None = None, testovaci_rezim: bool = False) -> None:
         self.koren = Path(koren) if koren else Path(__file__).resolve().parents[1]
+        self.autonomna_fronta_cesta = self.koren / "ulozisko" / "data" / "autonomny" / "fronta.json"
         self.testovaci_rezim = testovaci_rezim
         self._lock = threading.RLock()
         self.udalosti = SberacUdalosti()
@@ -164,6 +167,44 @@ class SystemELA:
         # na základe vlastných pozorovaní, neúspešných cieľov a uložených poznatkov
         initi = self._zhodnot_iniciativu(metadata=metadata)
         if initi is not None:
+            try:
+                from behove_prostredie.autonomny_beh import TrvalaFrontaUloh
+
+                fronta = TrvalaFrontaUloh(self.autonomna_fronta_cesta)
+                zaznam = fronta.pridaj(
+                    initi["obsah"],
+                    uloha_id=initi["uloha_id"],
+                    metadata={
+                        **dict(initi.get("metadata") or {}),
+                        "typ": "iniciativa",
+                        "pvod": initi.get("pvod"),
+                        "dovod": initi.get("dovod"),
+                    },
+                )
+                initi["stav"] = zaznam.stav
+                initi["fronta_zapisany"] = True
+            except Exception as exc:
+                # Enqueue is best-effort for the current request, but the failure
+                # must be visible; never claim that an initiative reached the queue.
+                initi["stav"] = "chyba_fronty"
+                initi["fronta_zapisany"] = False
+                initi["chyba_fronty"] = f"{type(exc).__name__}: {exc}"
+            try:
+                event_name = (
+                    "autonomia.iniciativa.fronta_stav"
+                    if initi["fronta_zapisany"]
+                    else "autonomia.iniciativa.zapis_zlyhal"
+                )
+                self.udalosti.zapis(
+                    event_name,
+                    "orchestrator",
+                    uloha_id=initi["uloha_id"],
+                    stav=initi["stav"],
+                    chyba=initi.get("chyba_fronty"),
+                )
+            except Exception:
+                # Queue state is authoritative; observability must not alter it.
+                pass
             # Inicializujeme metadáta iniciatívy, ak neexistujú
             if "vlastna_iniciativa" not in metadata:
                 metadata["vlastna_iniciativa"] = {}
@@ -177,6 +218,8 @@ class SystemELA:
             metadata["vlastna_iniciativa"]["vytvorene"] = initi["vytvorene"]
             metadata["vlastna_iniciativa"]["max_pokusov"] = initi.get("max_pokusov", 3)
             metadata["vlastna_iniciativa"]["metadata"] = initi.get("metadata", {})
+            metadata["vlastna_iniciativa"]["fronta_zapisany"] = initi.get("fronta_zapisany", False)
+            metadata["vlastna_iniciativa"]["chyba_fronty"] = initi.get("chyba_fronty")
 
         korelacny = novy_id("corr")
         poziadavka_id = novy_id("req")
@@ -601,6 +644,7 @@ class SystemELA:
                     "korelacny_identifikator": korelacny,
                     "evaluacia": evaluacia.metriky,
                     "evaluacia_id": evaluacia.identifikator,
+                    "vlastna_iniciativa": metadata.get("vlastna_iniciativa"),
                     "uspesnost_spracovania": evaluacia.uspesnost,
                     "stav_ciela": evaluacia.stav_ciela,
                     "zdroj_overenia_ciela": evaluacia.zdroj_overenia_ciela,
@@ -760,6 +804,9 @@ class SystemELA:
         """
         with self._lock:
             metadata = dict(metadata or {})
+            autonomna_metadata = metadata.get("autonomna_uloha_metadata")
+            if isinstance(autonomna_metadata, dict) and autonomna_metadata.get("typ") == "iniciativa":
+                return None
             # Získame aktuálny stav metakognície z historie
             meta_hist = getattr(self.metakognicia, "historia", []) or []
             last_eval = None
@@ -771,6 +818,7 @@ class SystemELA:
             neistota = last_eval.get("neistota", 0.5) if last_eval else 0.5
             rozpory = last_eval.get("rozpory", []) if last_eval else []
             potrebuje_vstup = last_eval.get("potrebuje_vstup", False) if last_eval else False
+            potrebuje_dalsie_spracovanie = last_eval.get("potrebuje_dalsie_spracovanie", False) if last_eval else False
 
             vytvorit = False
             obsah = None
@@ -794,12 +842,32 @@ class SystemELA:
                 obsah = f"Iniciatíva: žiadaný doplňujúci vstup"
                 dôvod = "Systém vyžaduje dodatočné informácie na presnéššiu interpretáciu"
 
+            # Podmienka 4: metakognícia výslovne odporúča ďalšie spracovanie.
+            if not vytvorit and potrebuje_dalsie_spracovanie:
+                vytvorit = True
+                obsah = "Iniciatíva: opätovné uvažovanie na vyriešenie nejednoznačnosti"
+                dôvod = "Metakognitívna vrstva odporúča ďalšie spracovanie"
+
             if not vytvorit:
                 return None
 
-            # Vytvorenie ID ulohy s ochranou proti duplicitám
-            uloha_id = f"iniciativa-{novy_id('init')}"
-            teraz = datetime.now(timezone.utc).isoformat()
+            # Deduplikácia je viazaná na konkrétny metakognitívny signál.
+            # Opakované spracovanie toho istého signálu tak nevytvorí novú úlohu.
+            zdroj_meta_id = str(last_eval.get("id") or "") if last_eval else ""
+            if not zdroj_meta_id:
+                signal = {
+                    "neistota": neistota,
+                    "rozpory": rozpory,
+                    "potrebuje_vstup": potrebuje_vstup,
+                    "potrebuje_dalsie_spracovanie": potrebuje_dalsie_spracovanie,
+                    "cas": last_eval.get("cas") if last_eval else None,
+                }
+                zdroj_meta_id = hashlib.sha256(
+                    json.dumps(signal, ensure_ascii=False, sort_keys=True).encode("utf-8")
+                ).hexdigest()
+            seed = f"{zdroj_meta_id}|{dôvod}|{obsah}"
+            uloha_id = f"iniciativa-{hashlib.sha256(seed.encode('utf-8')).hexdigest()[:24]}"
+            teraz = teraz_iso()
 
             return {
                 "uloha_id": uloha_id,
@@ -813,8 +881,9 @@ class SystemELA:
                 "max_pokusov": 3,
                 "metadata": {
                     "typ": "iniciativa",
+                    "zdroj_metakognicie_id": zdroj_meta_id,
                     "počiatočná_neistota": neistota,
-                    "metakognitívna_ekvaluácia": metadata,
+                    "metakognitívna_evaluácia": dict(last_eval or {}),
                 },
             }
 
