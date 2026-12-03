@@ -162,3 +162,23 @@ def test_obnovene_spracovava_sa_sa_vrati_do_fronty():
         stav = f.stav()
         assert stav["caka"] == 1
         assert stav["spracovava_sa"] == 0
+
+
+def test_worker_nepovazuje_uspesne_spracovanie_za_overenie_ciela():
+    with tempfile.TemporaryDirectory() as td:
+        koren = Path(td)
+        fronta_cesta = koren / "autonomny" / "fronta.json"
+        fronta = TrvalaFrontaUloh(fronta_cesta)
+        fronta.pridaj("spracuj bezpečne", uloha_id="neovereny-ciel")
+
+        system = SystemELA(koren=koren, testovaci_rezim=True)
+        spatne_vazby = []
+        system.pridaj_spatnu_vazbu = lambda **kwargs: spatne_vazby.append(kwargs)
+        worker = AutonomnyBeh(system, fronta_cesta=fronta_cesta, worker_id="worker-test")
+
+        stav = worker.spust(max_iteracii=1)
+
+        assert stav.posledny_vysledok["uspesna"] is True
+        assert stav.posledny_vysledok["metadata"]["stav_ciela"] == "neoverene"
+        assert spatne_vazby == []
+        assert TrvalaFrontaUloh(fronta_cesta).stav()["dokoncene"] == 1

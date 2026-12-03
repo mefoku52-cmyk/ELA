@@ -649,16 +649,30 @@ class AutonomnyBeh:
                             ids.add(uloha_id)
                             self.stav.dokoncene_ulohy_ids = sorted(ids)
                     self._uloz_checkpoint()
-                    if hasattr(self.system, "pridaj_spatnu_vazbu"):
-                        hodnotenie = "pozitivne" if posledny.get("uspesna") else "negativne"
-                        ciel_id = (posledny.get("metadata") or {}).get("poznatok_id")
+                    vysledok_metadata = posledny.get("metadata") or {}
+                    stav_ciela = vysledok_metadata.get("stav_ciela")
+                    zdroj_overenia = vysledok_metadata.get("zdroj_overenia_ciela")
+                    if (
+                        hasattr(self.system, "pridaj_spatnu_vazbu")
+                        and stav_ciela in {"splnene", "nesplnene"}
+                        and isinstance(zdroj_overenia, str)
+                        and zdroj_overenia.strip()
+                    ):
+                        hodnotenie = "pozitivne" if stav_ciela == "splnene" else "negativne"
+                        ciel_id = vysledok_metadata.get("poznatok_id")
                         self.system.pridaj_spatnu_vazbu(
                             hodnotenie=hodnotenie,
-                            komentar="autonomne_vyhodnotenie",
+                            komentar="autonomne_overene_vyhodnotenie",
                             ciel_id=ciel_id,
                             kontext=obsah,
-                            dovod="autonomny_cyklus",
-                            metadata={"beh_id": self.stav.beh_id, "iteracia": i, "uloha_id": uloha_id},
+                            dovod="autonomny_cyklus_overeny_ciel",
+                            metadata={
+                                "beh_id": self.stav.beh_id,
+                                "iteracia": i,
+                                "uloha_id": uloha_id,
+                                "stav_ciela": stav_ciela,
+                                "zdroj_overenia_ciela": zdroj_overenia.strip(),
+                            },
                         )
                 except IdempotencyCriticalError as e:
                     # Do not acknowledge or automatically retry an operation whose
